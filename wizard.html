@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>راه‌اندازی فروشگاه · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="wizard">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page max-w-[1100px]" x-data="wizardPage()">
+
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">راه‌اندازی فروشگاه</h1>
+          <p class="page-sub">در پنج قدم کوتاه، فروشگاه را برای دریافت اولین سفارش آماده کنید.</p>
+        </div>
+        <div class="page-actions" x-show="!done">
+          <span class="text-[12.5px] text-muted" x-show="savedAt" x-cloak><i class="ti ti-cloud-check text-[15px] align-[-2px] text-success"></i> پیش‌نویس ذخیره شد · <span class="tabular-nums" x-text="savedAt"></span></span>
+          <button type="button" class="btn btn-secondary" @click="saveDraft()" :disabled="savingDraft">
+            <i class="ti text-[17px] text-muted" :class="savingDraft ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>ذخیره‌ی پیش‌نویس
+          </button>
+        </div>
+      </section>
+
+      <div class="card" x-show="!done">
+        <!-- ============ Stepper ============ -->
+        <nav class="border-b border-line px-5 py-5 sm:px-6" aria-label="مراحل راه‌اندازی">
+          <p class="mb-3 text-[12.5px] text-muted md:hidden">مرحله‌ی <span class="tabular-nums font-medium text-fg" x-text="step + 1"></span> از <span class="tabular-nums" x-text="steps.length"></span></p>
+          <ol class="flex flex-col gap-0 md:flex-row md:items-start md:gap-2">
+            <template x-for="(s, i) in steps" :key="s.id">
+              <li class="relative flex gap-3 md:flex-1 md:flex-col md:items-center md:gap-2 md:text-center">
+                <!-- connector -->
+                <span x-show="i < steps.length - 1" class="absolute start-[17px] top-9 bottom-0 w-0.5 md:start-[calc(50%+24px)] md:end-[calc(-50%+24px)] md:top-[17px] md:bottom-auto md:h-0.5 md:w-auto" :class="i < step ? 'bg-primary' : 'bg-line'" aria-hidden="true"></span>
+                <button type="button" class="relative z-[1] grid size-9 shrink-0 place-items-center rounded-full border-2 text-[13px] font-semibold tabular-nums transition"
+                        :class="i < step ? 'border-primary bg-primary text-primary-fg' : i === step ? 'border-primary bg-surface text-primary ring-4 ring-primary/15' : 'border-line-strong bg-surface text-subtle'"
+                        :disabled="i > maxReached" @click="goTo(i)" :aria-current="i === step ? 'step' : null"
+                        :aria-label="'مرحله‌ی ' + (i + 1) + ': ' + s.title + (i < step ? ' (تکمیل‌شده)' : '')">
+                  <i x-show="i < step" class="ti ti-check text-[17px]"></i>
+                  <span x-show="i >= step" x-text="i + 1"></span>
+                </button>
+                <div class="min-w-0 pb-6 md:pb-0" :class="i === steps.length - 1 && 'pb-0'">
+                  <p class="text-[13px] font-semibold" :class="i <= step ? 'text-fg' : 'text-muted'" x-text="s.title"></p>
+                  <p class="mt-0.5 text-[11.5px] text-subtle" x-text="s.hint"></p>
+                </div>
+              </li>
+            </template>
+          </ol>
+        </nav>
+
+        <form @submit.prevent="next()" novalidate>
+          <div class="p-5 sm:p-6">
+            <!-- Error summary -->
+            <div x-show="showSummary && errorList.length" x-cloak class="alert alert-danger mb-6" role="alert" tabindex="-1" x-ref="summary">
+              <i class="ti ti-alert-circle text-[20px] text-danger"></i>
+              <div>
+                <p class="alert-title text-danger">برای رفتن به مرحله‌ی بعد این موارد را اصلاح کنید:</p>
+                <ul class="mt-1 list-disc space-y-0.5 ps-5 text-muted">
+                  <template x-for="e in errorList" :key="e.key"><li><button type="button" class="hover:underline" @click="focusField(e.key)" x-text="e.msg"></button></li></template>
+                </ul>
+              </div>
+            </div>
+
+            <!-- ============ Step 1: store info ============ -->
+            <section x-show="step === 0" aria-labelledby="st1">
+              <h2 id="st1" class="section-title text-[15px]">اطلاعات فروشگاه</h2>
+              <p class="mt-1 text-[12.5px] text-muted">این اطلاعات در سربرگ فروشگاه و فاکتورها نمایش داده می‌شود.</p>
+              <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label class="label label-required" for="w-name">نام فروشگاه</label>
+                  <input id="w-name" class="input" :class="err('name') && 'is-invalid'" x-model.trim="f.name" @input="clear('name')" placeholder="مثلاً گیم‌سنتر آرمان" :aria-invalid="!!err('name')" aria-describedby="w-name-e">
+                  <p id="w-name-e" x-show="err('name')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('name')"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="w-domain">نشانی فروشگاه</label>
+                  <div class="flex overflow-hidden rounded-lg" dir="ltr">
+                    <span class="grid shrink-0 place-items-center rounded-s-lg border border-e-0 border-line bg-canvas px-3 text-[12.5px] text-muted">https://</span>
+                    <input id="w-domain" class="input field-ltr rounded-none" :class="err('domain') && 'is-invalid'" x-model.trim="f.domain" @input="clear('domain')" placeholder="gamecenter" :aria-invalid="!!err('domain')" aria-describedby="w-domain-h">
+                    <span class="grid shrink-0 place-items-center rounded-e-lg border border-s-0 border-line bg-canvas px-3 text-[12.5px] text-muted">.arman.shop</span>
+                  </div>
+                  <p id="w-domain-h" x-show="!err('domain')" class="help">فقط حروف کوچک انگلیسی، عدد و خط تیره.</p>
+                  <p x-show="err('domain')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('domain')"></span></p>
+                </div>
+                <div class="sm:col-span-2">
+                  <p class="label label-required" id="w-type-l">زمینه‌ی فعالیت</p>
+                  <div class="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-labelledby="w-type-l" id="w-type">
+                    <template x-for="t in storeTypes" :key="t.id">
+                      <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition" :class="f.type === t.id ? 'border-primary bg-primary/[.05] ring-1 ring-primary' : (err('type') ? 'border-danger' : 'border-line hover:border-line-strong')">
+                        <input type="radio" name="w-type" class="radio mt-0.5" :value="t.id" x-model="f.type" @change="clear('type')">
+                        <span>
+                          <span class="flex items-center gap-1.5 text-[13px] font-medium"><i class="ti text-[17px] text-muted" :class="'ti-' + t.icon"></i><span x-text="t.label"></span></span>
+                          <span class="mt-0.5 block text-[11.5px] leading-5 text-subtle" x-text="t.hint"></span>
+                        </span>
+                      </label>
+                    </template>
+                  </div>
+                  <p x-show="err('type')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('type')"></span></p>
+                </div>
+                <div class="sm:col-span-2">
+                  <div class="flex items-center justify-between">
+                    <label class="label" for="w-desc">معرفی کوتاه</label>
+                    <span class="mb-1.5 text-[11.5px] tabular-nums" :class="f.desc.length > 160 ? 'text-danger' : 'text-subtle'" dir="ltr" x-text="f.desc.length + ' / 160'"></span>
+                  </div>
+                  <textarea id="w-desc" class="textarea" :class="err('desc') && 'is-invalid'" rows="3" x-model="f.desc" @input="clear('desc')" placeholder="فروشگاه تخصصی کنسول، بازی و لوازم جانبی با ضمانت اصالت کالا"></textarea>
+                  <p x-show="err('desc')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('desc')"></span></p>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============ Step 2: contact & address ============ -->
+            <section x-show="step === 1" x-cloak aria-labelledby="st2">
+              <h2 id="st2" class="section-title text-[15px]">اطلاعات تماس و نشانی</h2>
+              <p class="mt-1 text-[12.5px] text-muted">مشتریان از این راه‌ها با شما در تماس خواهند بود و مرسوله‌های برگشتی به این نشانی ارسال می‌شود.</p>
+              <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label class="label label-required" for="w-phone">شماره‌ی همراه</label>
+                  <div class="relative">
+                    <i class="ti ti-device-mobile pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+                    <input id="w-phone" type="tel" inputmode="numeric" class="input field-ltr pe-9" :class="err('phone') && 'is-invalid'" x-model.trim="f.phone" @input="clear('phone')" placeholder="09121234567" maxlength="11">
+                  </div>
+                  <p x-show="err('phone')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('phone')"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="w-email">ایمیل پشتیبانی</label>
+                  <div class="relative">
+                    <i class="ti ti-mail pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+                    <input id="w-email" type="email" class="input field-ltr pe-9" :class="err('email') ? 'is-invalid' : (f.email && Arman.isEmail(f.email) ? 'is-valid' : '')" x-model.trim="f.email" @input="clear('email')" placeholder="support@example.com">
+                  </div>
+                  <p x-show="err('email')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('email')"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="w-province">استان</label>
+                  <select id="w-province" class="input select" :class="err('province') && 'is-invalid'" x-model="f.province" @change="clear('province'); f.city = ''">
+                    <option value="">انتخاب استان</option>
+                    <template x-for="p in Object.keys(provinces)" :key="p"><option :value="p" x-text="p"></option></template>
+                  </select>
+                  <p x-show="err('province')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('province')"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="w-city">شهر</label>
+                  <select id="w-city" class="input select" :class="err('city') && 'is-invalid'" x-model="f.city" @change="clear('city')" :disabled="!f.province">
+                    <option value="" x-text="f.province ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید'"></option>
+                    <template x-for="c in (provinces[f.province] || [])" :key="c"><option :value="c" x-text="c"></option></template>
+                  </select>
+                  <p x-show="err('city')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('city')"></span></p>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label label-required" for="w-address">نشانی کامل</label>
+                  <textarea id="w-address" class="textarea" rows="2" :class="err('address') && 'is-invalid'" x-model="f.address" @input="clear('address')" placeholder="خیابان، کوچه، پلاک و واحد"></textarea>
+                  <p x-show="err('address')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('address')"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="w-postal">کد پستی</label>
+                  <input id="w-postal" inputmode="numeric" class="input field-ltr" :class="err('postal') && 'is-invalid'" x-model.trim="f.postal" @input="clear('postal')" placeholder="1234567890" maxlength="10">
+                  <p x-show="!err('postal')" class="help">کد پستی ده‌رقمی، بدون خط تیره.</p>
+                  <p x-show="err('postal')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('postal')"></span></p>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============ Step 3: payment ============ -->
+            <section x-show="step === 2" x-cloak aria-labelledby="st3">
+              <h2 id="st3" class="section-title text-[15px]">پرداخت و تسویه</h2>
+              <p class="mt-1 text-[12.5px] text-muted">دست‌کم یک درگاه پرداخت انتخاب کنید. تنظیمات دقیق هر درگاه بعداً از بخش تنظیمات قابل تغییر است.</p>
+              <div class="mt-5 space-y-6">
+                <fieldset id="w-gateways">
+                  <legend class="label label-required">درگاه‌های پرداخت</legend>
+                  <div class="grid gap-2.5 sm:grid-cols-2">
+                    <template x-for="g in gateways" :key="g.id">
+                      <label class="flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition" :class="f.gateways.includes(g.id) ? 'border-primary bg-primary/[.05] ring-1 ring-primary' : (err('gateways') ? 'border-danger' : 'border-line hover:border-line-strong')">
+                        <input type="checkbox" class="check" :value="g.id" x-model="f.gateways" @change="clear('gateways')">
+                        <span class="grid size-9 shrink-0 place-items-center rounded-lg" :class="g.tone"><i class="ti text-[19px]" :class="'ti-' + g.icon"></i></span>
+                        <span class="min-w-0 flex-1">
+                          <span class="block text-[13px] font-medium" x-text="g.label"></span>
+                          <span class="block text-[11.5px] text-subtle" x-text="g.hint"></span>
+                        </span>
+                      </label>
+                    </template>
+                  </div>
+                  <p x-show="err('gateways')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('gateways')"></span></p>
+                </fieldset>
+                <div class="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label class="label label-required" for="w-iban">شماره‌ی شبا برای تسویه</label>
+                    <div class="flex overflow-hidden rounded-lg" dir="ltr">
+                      <span class="grid shrink-0 place-items-center rounded-s-lg border border-e-0 border-line bg-canvas px-3 text-[12.5px] font-medium text-muted">IR</span>
+                      <input id="w-iban" inputmode="numeric" class="input field-ltr rounded-s-none" :class="err('iban') && 'is-invalid'" x-model.trim="f.iban" @input="f.iban = f.iban.replace(/\D/g, ''); clear('iban')" placeholder="120170000000123456789012" maxlength="24">
+                    </div>
+                    <p x-show="!err('iban')" class="help">24 رقم بعد از IR. حساب باید به نام صاحب فروشگاه باشد.</p>
+                    <p x-show="err('iban')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('iban')"></span></p>
+                  </div>
+                  <div>
+                    <p class="label" id="w-cur-l">واحد پول نمایش قیمت‌ها</p>
+                    <div class="segmented" role="radiogroup" aria-labelledby="w-cur-l" @keydown="tabKeys($event)">
+                      <button type="button" role="radio" class="segment" :aria-checked="String(f.currency === 'IRT')" :tabindex="f.currency === 'IRT' ? 0 : -1" @click="f.currency = 'IRT'">تومان</button>
+                      <button type="button" role="radio" class="segment" :aria-checked="String(f.currency === 'IRR')" :tabindex="f.currency === 'IRR' ? 0 : -1" @click="f.currency = 'IRR'">ریال</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="rounded-lg border border-line">
+                  <div class="flex items-center justify-between gap-4 px-4 py-3">
+                    <div>
+                      <p class="text-[13px] font-medium" id="w-tax-l">محاسبه‌ی مالیات بر ارزش افزوده</p>
+                      <p class="mt-0.5 text-[11.5px] text-muted">مالیات به‌صورت خودکار به مبلغ فاکتور اضافه می‌شود.</p>
+                    </div>
+                    <button type="button" role="switch" class="switch" :class="f.tax && 'is-on'" :aria-checked="String(f.tax)" aria-labelledby="w-tax-l" @click="f.tax = !f.tax"><span class="switch-knob"></span></button>
+                  </div>
+                  <div x-show="f.tax" x-collapse>
+                    <div class="flex items-center gap-3 border-t border-line px-4 py-3">
+                      <label class="text-[12.5px] text-muted" for="w-taxrate">نرخ مالیات</label>
+                      <div class="relative w-28">
+                        <input id="w-taxrate" type="number" min="0" max="30" step="0.5" class="input input-sm field-ltr no-spin pe-8" x-model.number="f.taxRate">
+                        <span class="input-affix start-2.5">%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============ Step 4: shipping ============ -->
+            <section x-show="step === 3" x-cloak aria-labelledby="st4">
+              <h2 id="st4" class="section-title text-[15px]">روش‌های ارسال</h2>
+              <p class="mt-1 text-[12.5px] text-muted">روش‌های ارسالی را که به مشتریان پیشنهاد می‌دهید فعال کنید و هزینه‌ی هر کدام را مشخص کنید.</p>
+              <div class="mt-5 space-y-6">
+                <div id="w-shipping" class="divide-y divide-line rounded-lg border" :class="err('shipping') ? 'border-danger' : 'border-line'">
+                  <template x-for="m in f.shipping" :key="m.id">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+                      <button type="button" role="switch" class="switch" :class="m.on && 'is-on'" :aria-checked="String(m.on)" :aria-label="'فعال‌سازی ' + m.label" @click="m.on = !m.on; clear('shipping')"><span class="switch-knob"></span></button>
+                      <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[19px]" :class="'ti-' + m.icon"></i></span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-[13px] font-medium" x-text="m.label"></p>
+                        <p class="text-[11.5px] text-subtle" x-text="m.hint"></p>
+                      </div>
+                      <div class="w-full sm:w-48" x-show="m.on" x-transition.opacity>
+                        <label class="block"><span class="sr-only" x-text="'هزینه‌ی ' + m.label"></span>
+                          <div x-data="money()" x-model="m.price" data-ui="money" data-size="sm"></div>
+                        </label>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+                <p x-show="err('shipping')" x-cloak class="help-error -mt-4"><i class="ti ti-alert-circle"></i><span x-text="err('shipping')"></span></p>
+
+                <div class="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label class="label" for="w-free">ارسال رایگان برای خریدهای بالای</label>
+                    <div x-data="money()" x-model="f.freeOver" data-ui="money" data-id="w-free"></div>
+                    <p class="help">برای غیرفعال کردن ارسال رایگان، این فیلد را خالی بگذارید.</p>
+                  </div>
+                  <div>
+                    <label class="label" for="w-prep">زمان آماده‌سازی سفارش</label>
+                    <select id="w-prep" class="input select" x-model="f.prep">
+                      <option value="same">همان روز</option>
+                      <option value="1">یک روز کاری</option>
+                      <option value="2">دو روز کاری</option>
+                      <option value="3">سه روز کاری</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============ Step 5: review ============ -->
+            <section x-show="step === 4" x-cloak aria-labelledby="st5">
+              <h2 id="st5" class="section-title text-[15px]">بازبینی و تأیید نهایی</h2>
+              <p class="mt-1 text-[12.5px] text-muted">اطلاعات را مرور کنید. هر بخش را می‌توانید پیش از تأیید ویرایش کنید.</p>
+              <div class="mt-5 grid gap-4 md:grid-cols-2">
+                <template x-for="r in review" :key="r.step">
+                  <div class="rounded-lg border border-line">
+                    <div class="flex items-center justify-between border-b border-line px-4 py-2.5">
+                      <p class="flex items-center gap-2 text-[13px] font-semibold"><i class="ti text-[17px] text-muted" :class="'ti-' + r.icon"></i><span x-text="r.title"></span></p>
+                      <button type="button" class="btn btn-ghost btn-sm" @click="goTo(r.step)"><i class="ti ti-pencil text-[14px]"></i>ویرایش</button>
+                    </div>
+                    <dl class="dl px-4">
+                      <template x-for="row in r.rows" :key="row[0]">
+                        <div><dt x-text="row[0]"></dt><dd x-html="row[1]"></dd></div>
+                      </template>
+                    </dl>
+                  </div>
+                </template>
+              </div>
+              <label id="w-terms" class="mt-5 flex cursor-pointer items-start gap-2.5 text-[13px]">
+                <input type="checkbox" class="check mt-0.5" x-model="f.terms" @change="clear('terms')" :class="err('terms') && 'border-danger'">
+                <span>شرایط و قوانین استفاده از پلتفرم آرمان و <a href="#" class="link" @click.prevent>سیاست حریم خصوصی</a> را خوانده‌ام و می‌پذیرم.</span>
+              </label>
+              <p x-show="err('terms')" x-cloak class="help-error"><i class="ti ti-alert-circle"></i><span x-text="err('terms')"></span></p>
+            </section>
+          </div>
+
+          <!-- Footer nav -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-6">
+            <button type="button" class="btn btn-secondary" x-show="step > 0" @click="back()"><i class="ti ti-arrow-right text-[17px]"></i>مرحله‌ی قبل</button>
+            <span x-show="step === 0"></span>
+            <div class="flex items-center gap-3">
+              <span class="hidden text-[12px] text-subtle sm:inline" x-show="step < steps.length - 1">بعدی: <span x-text="steps[step + 1]?.title"></span></span>
+              <button type="submit" class="btn btn-primary" :disabled="submitting">
+                <template x-if="step < steps.length - 1"><span class="flex items-center gap-2">مرحله‌ی بعد<i class="ti ti-arrow-left text-[17px]"></i></span></template>
+                <template x-if="step === steps.length - 1"><span class="flex items-center gap-2"><i class="ti text-[17px]" :class="submitting ? 'ti-loader-2 animate-spin' : 'ti-rocket'"></i><span x-text="submitting ? 'در حال راه‌اندازی…' : 'راه‌اندازی فروشگاه'"></span></span></template>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- ============ Success ============ -->
+      <section x-show="done" x-cloak class="card" aria-live="polite">
+        <div class="empty py-16">
+          <span class="relative grid size-20 place-items-center rounded-full bg-success/10 text-success">
+            <span class="absolute inset-0 animate-ping rounded-full bg-success/10"></span>
+            <i class="ti ti-circle-check text-[44px]"></i>
+          </span>
+          <h2 class="mt-6 text-[20px] font-bold">فروشگاه «<span x-text="f.name"></span>» آماده است!</h2>
+          <p class="empty-text max-w-md">تنظیمات اولیه ذخیره شد. حالا محصولات خود را اضافه کنید تا مشتریان بتوانند اولین سفارش را ثبت کنند.</p>
+          <p class="mt-3 rounded-lg bg-canvas px-3 py-1.5 text-[12.5px]"><span dir="ltr" class="tabular-nums font-medium" x-text="'https://' + f.domain + '.arman.shop'"></span></p>
+          <ul class="mt-6 grid w-full max-w-lg gap-2 text-start sm:grid-cols-3">
+            <li class="rounded-lg border border-line p-3 text-[12.5px]"><i class="ti ti-circle-check-filled text-success"></i> اطلاعات فروشگاه</li>
+            <li class="rounded-lg border border-line p-3 text-[12.5px]"><i class="ti ti-circle-check-filled text-success"></i> <span class="tabular-nums" x-text="f.gateways.length"></span> درگاه پرداخت</li>
+            <li class="rounded-lg border border-line p-3 text-[12.5px]"><i class="ti ti-circle-check-filled text-success"></i> <span class="tabular-nums" x-text="f.shipping.filter(m => m.on).length"></span> روش ارسال</li>
+          </ul>
+          <div class="mt-8 flex flex-wrap justify-center gap-2">
+            <a href="product-edit.html" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>افزودن اولین محصول</a>
+            <a href="index.html" class="btn btn-secondary">رفتن به داشبورد</a>
+            <button type="button" class="btn btn-ghost" @click="restart()">شروع دوباره</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const WZ_PROVINCES = {
+      'تهران': ['تهران', 'شهریار', 'اسلامشهر', 'ورامین'],
+      'اصفهان': ['اصفهان', 'کاشان', 'نجف‌آباد', 'خمینی‌شهر'],
+      'فارس': ['شیراز', 'مرودشت', 'کازرون'],
+      'خراسان رضوی': ['مشهد', 'نیشابور', 'سبزوار'],
+      'آذربایجان شرقی': ['تبریز', 'مراغه', 'مرند'],
+      'البرز': ['کرج', 'فردیس', 'نظرآباد'],
+      'گیلان': ['رشت', 'بندر انزلی', 'لاهیجان'],
+    };
+
+    function wizardPage() {
+      const blank = () => ({
+        name: '', domain: '', type: '', desc: '',
+        phone: '', email: '', province: '', city: '', address: '', postal: '',
+        gateways: [], iban: '', currency: 'IRT', tax: true, taxRate: 10,
+        shipping: [
+          { id: 'post', label: 'پست پیشتاز', hint: 'ارسال به سراسر کشور، 2 تا 5 روز کاری', icon: 'mailbox', on: true, price: 85000 },
+          { id: 'courier', label: 'پیک موتوری', hint: 'فقط داخل شهر، همان روز', icon: 'motorbike', on: false, price: 120000 },
+          { id: 'tipax', label: 'باربری و تیپاکس', hint: 'مناسب کالاهای حجیم', icon: 'truck-delivery', on: false, price: 180000 },
+          { id: 'pickup', label: 'تحویل حضوری', hint: 'تحویل از فروشگاه، بدون هزینه', icon: 'building-store', on: false, price: 0 },
+        ],
+        freeOver: 5000000, prep: '1', terms: false,
+      });
+      return {
+        steps: [
+          { id: 'store', title: 'اطلاعات فروشگاه', hint: 'نام، نشانی و زمینه' },
+          { id: 'contact', title: 'تماس و نشانی', hint: 'راه‌های ارتباطی' },
+          { id: 'payment', title: 'پرداخت', hint: 'درگاه و تسویه' },
+          { id: 'shipping', title: 'ارسال', hint: 'روش‌ها و هزینه‌ها' },
+          { id: 'review', title: 'بازبینی', hint: 'تأیید نهایی' },
+        ],
+        storeTypes: [
+          { id: 'console', label: 'کنسول و بازی', icon: 'device-gamepad-2', hint: 'فروش کنسول، بازی و اشتراک' },
+          { id: 'accessory', label: 'لوازم جانبی', icon: 'headphones', hint: 'دسته، هدست و تجهیزات' },
+          { id: 'digital', label: 'کالای دیجیتال', icon: 'gift-card', hint: 'گیفت کارت و کد فعال‌سازی' },
+        ],
+        gateways: [
+          { id: 'saman', label: 'درگاه بانک سامان', hint: 'کارمزد هر تراکنش 0.5%', icon: 'building-bank', tone: 'bg-info/10 text-info' },
+          { id: 'mellat', label: 'درگاه به‌پرداخت ملت', hint: 'تسویه‌ی روزانه', icon: 'building-bank', tone: 'bg-danger/10 text-danger' },
+          { id: 'wallet', label: 'کیف پول آرمان', hint: 'پرداخت سریع از موجودی کیف پول', icon: 'wallet', tone: 'bg-primary/10 text-primary' },
+          { id: 'cod', label: 'پرداخت در محل', hint: 'پرداخت با کارت‌خوان هنگام تحویل', icon: 'cash', tone: 'bg-success/10 text-success' },
+        ],
+        provinces: WZ_PROVINCES,
+        step: 0, maxReached: 0,
+        f: blank(),
+        errors: {},
+        showSummary: false,
+        submitting: false, done: false,
+        savingDraft: false, savedAt: '',
+
+        err(k) { return this.errors[k] || ''; },
+        clear(k) { if (this.errors[k]) { const e = { ...this.errors }; delete e[k]; this.errors = e; } },
+        get errorList() { return Object.entries(this.errors).map(([key, msg]) => ({ key, msg })); },
+
+        validate(i) {
+          const f = this.f, e = {};
+          if (i === 0) {
+            if (!f.name) e.name = 'نام فروشگاه را وارد کنید.';
+            else if (f.name.length < 3) e.name = 'نام فروشگاه باید دست‌کم 3 حرف باشد.';
+            if (!f.domain) e.domain = 'نشانی فروشگاه را وارد کنید.';
+            else if (!/^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$/.test(f.domain)) e.domain = 'نشانی باید 3 تا 32 نویسه از حروف کوچک انگلیسی، عدد یا خط تیره باشد.';
+            else if (['admin', 'shop', 'arman'].includes(f.domain)) e.domain = 'این نشانی قبلاً ثبت شده است؛ نشانی دیگری انتخاب کنید.';
+            if (!f.type) e.type = 'زمینه‌ی فعالیت فروشگاه را انتخاب کنید.';
+            if (f.desc.length > 160) e.desc = 'معرفی کوتاه نباید بیشتر از 160 نویسه باشد.';
+          }
+          if (i === 1) {
+            if (!f.phone) e.phone = 'شماره‌ی همراه را وارد کنید.';
+            else if (!Arman.isMobile(f.phone)) e.phone = 'شماره‌ی همراه باید 11 رقم و با 09 شروع شود.';
+            if (!f.email) e.email = 'ایمیل پشتیبانی را وارد کنید.';
+            else if (!Arman.isEmail(f.email)) e.email = 'قالب ایمیل درست نیست.';
+            if (!f.province) e.province = 'استان را انتخاب کنید.';
+            if (!f.city) e.city = 'شهر را انتخاب کنید.';
+            if (f.address.trim().length < 10) e.address = 'نشانی کامل را وارد کنید (دست‌کم 10 نویسه).';
+            if (!/^\d{10}$/.test(f.postal)) e.postal = 'کد پستی باید دقیقاً 10 رقم باشد.';
+          }
+          if (i === 2) {
+            if (!f.gateways.length) e.gateways = 'دست‌کم یک درگاه پرداخت انتخاب کنید.';
+            if (!/^\d{24}$/.test(f.iban)) e.iban = 'شماره‌ی شبا باید 24 رقم باشد.';
+          }
+          if (i === 3) {
+            if (!f.shipping.some((m) => m.on)) e.shipping = 'دست‌کم یک روش ارسال را فعال کنید.';
+          }
+          if (i === 4) {
+            if (!f.terms) e.terms = 'برای راه‌اندازی، پذیرش شرایط و قوانین الزامی است.';
+          }
+          this.errors = e;
+          return !Object.keys(e).length;
+        },
+        fieldId(k) { return { name: 'w-name', domain: 'w-domain', type: 'w-type', desc: 'w-desc', phone: 'w-phone', email: 'w-email', province: 'w-province', city: 'w-city', address: 'w-address', postal: 'w-postal', gateways: 'w-gateways', iban: 'w-iban', shipping: 'w-shipping', terms: 'w-terms' }[k]; },
+        focusField(k) {
+          const el = document.getElementById(this.fieldId(k));
+          if (!el) return;
+          const target = el.matches('input,select,textarea') ? el : el.querySelector('input,select,textarea,button');
+          (target || el).focus();
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        },
+        async next() {
+          if (!this.validate(this.step)) {
+            this.showSummary = true;
+            await this.$nextTick();
+            this.focusField(this.errorList[0].key);
+            return;
+          }
+          this.showSummary = false;
+          if (this.step < this.steps.length - 1) {
+            this.step++;
+            this.maxReached = Math.max(this.maxReached, this.step);
+            this.scrollTop();
+            return;
+          }
+          this.submitting = true;
+          await sleep(1200);
+          this.submitting = false;
+          this.done = true;
+          this.scrollTop();
+          notify('success', 'فروشگاه راه‌اندازی شد', 'همه‌ی تنظیمات اولیه با موفقیت ذخیره شد.');
+        },
+        back() { this.errors = {}; this.showSummary = false; if (this.step > 0) { this.step--; this.scrollTop(); } },
+        goTo(i) {
+          if (i > this.maxReached || i === this.step) return;
+          if (i > this.step && !this.validate(this.step)) { this.showSummary = true; return; }
+          this.errors = {}; this.showSummary = false; this.step = i; this.scrollTop();
+        },
+        scrollTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); },
+        async saveDraft() {
+          this.savingDraft = true;
+          await sleep(700);
+          this.savingDraft = false;
+          this.savedAt = new Date().toTimeString().slice(0, 5);
+          notify('success', 'پیش‌نویس ذخیره شد', 'می‌توانید بعداً راه‌اندازی را از همین مرحله ادامه دهید.');
+        },
+        restart() { this.f = blank(); this.step = 0; this.maxReached = 0; this.done = false; this.errors = {}; },
+
+        get review() {
+          const f = this.f;
+          const ltr = (s) => `<span dir="ltr" class="tabular-nums">${s}</span>`;
+          const typeLabel = (this.storeTypes.find((t) => t.id === f.type) || {}).label || '';
+          const prep = { same: 'همان روز', 1: 'یک روز کاری', 2: 'دو روز کاری', 3: 'سه روز کاری' }[f.prep];
+          const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+          return [
+            { step: 0, title: 'اطلاعات فروشگاه', icon: 'building-store', rows: [
+              ['نام فروشگاه', esc(f.name)], ['نشانی', ltr(esc(f.domain) + '.arman.shop')], ['زمینه‌ی فعالیت', typeLabel],
+            ]},
+            { step: 1, title: 'تماس و نشانی', icon: 'map-pin', rows: [
+              ['شماره‌ی همراه', ltr(esc(f.phone))], ['ایمیل', ltr(esc(f.email))], ['شهر', esc(f.province + '، ' + f.city)], ['کد پستی', ltr(esc(f.postal))],
+            ]},
+            { step: 2, title: 'پرداخت', icon: 'credit-card', rows: [
+              ['درگاه‌ها', f.gateways.map((g) => this.gateways.find((x) => x.id === g).label).join('، ')],
+              ['شبا', ltr('IR' + esc(f.iban))],
+              ['مالیات', f.tax ? ltr(f.taxRate + '%') : 'غیرفعال'],
+            ]},
+            { step: 3, title: 'ارسال', icon: 'truck', rows: [
+              ...f.shipping.filter((m) => m.on).map((m) => [m.label, m.price ? ltr(fmt(m.price)) + ' تومان' : 'رایگان']),
+              ['ارسال رایگان از', f.freeOver ? ltr(fmt(f.freeOver)) + ' تومان' : 'غیرفعال'],
+              ['آماده‌سازی', prep],
+            ]},
+          ];
+        },
+      };
+    }
+  </script>
+</body>
+</html>

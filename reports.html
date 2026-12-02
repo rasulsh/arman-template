@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>گزارش جامع فروش · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="reports">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="reportsPage()">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">گزارش جامع فروش</h1>
+          <p class="page-sub">تحلیل فروش، رفتار خرید و عملکرد محصولات در بازه‌ی انتخاب‌شده</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="window.print()"><i class="ti ti-printer text-[17px] text-muted"></i>چاپ</button>
+          <div class="relative" x-data="dropdown" @click.outside="close()" @keydown.escape="close(true)">
+            <button type="button" x-ref="trigger" class="btn btn-primary" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu">
+              <i class="ti ti-download text-[17px]"></i>خروجی گزارش<i class="ti ti-chevron-down text-[14px]"></i>
+            </button>
+            <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-52" role="menu" @keydown="menuKeys($event)">
+              <button type="button" class="menu-item" role="menuitem" @click="close(); exportCSV()"><i class="ti ti-file-type-csv text-[17px] text-muted"></i>فایل CSV</button>
+              <button type="button" class="menu-item" role="menuitem" @click="close(); exportOther('Excel')"><i class="ti ti-file-spreadsheet text-[17px] text-muted"></i>فایل اکسل</button>
+              <button type="button" class="menu-item" role="menuitem" @click="close(); exportOther('PDF')"><i class="ti ti-file-type-pdf text-[17px] text-muted"></i>فایل PDF</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filter bar -->
+      <section class="card p-4" aria-label="فیلترهای گزارش">
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="w-full sm:w-72">
+            <label class="label" for="rp-range">بازه‌ی زمانی</label>
+            <div x-data="datePicker({ range: true, clearable: false })" x-model="filters.range" data-ui="datepicker" data-id="rp-range"></div>
+          </div>
+          <div class="w-[calc(50%-0.375rem)] sm:w-44">
+            <label class="label" for="rp-channel">کانال فروش</label>
+            <select id="rp-channel" class="input select" x-model="filters.channel">
+              <template x-for="c in channels" :key="c.id"><option :value="c.id" x-text="c.label"></option></template>
+            </select>
+          </div>
+          <div class="w-[calc(50%-0.375rem)] sm:w-44">
+            <label class="label" for="rp-cat">دسته‌بندی</label>
+            <select id="rp-cat" class="input select" x-model="filters.category">
+              <option value="all">همه‌ی دسته‌ها</option>
+              <template x-for="c in categories" :key="c"><option :value="c" x-text="c"></option></template>
+            </select>
+          </div>
+          <div class="w-full sm:w-44">
+            <label class="label" for="rp-region">منطقه</label>
+            <select id="rp-region" class="input select" x-model="filters.region">
+              <template x-for="r in regions" :key="r.id"><option :value="r.id" x-text="r.label"></option></template>
+            </select>
+          </div>
+          <div class="flex h-10 items-center gap-2.5 sm:ms-auto">
+            <button type="button" role="switch" class="switch" :class="filters.compare && 'is-on'" :aria-checked="String(filters.compare)" aria-labelledby="rp-compare-l" @click="filters.compare = !filters.compare"><span class="switch-knob"></span></button>
+            <span id="rp-compare-l" class="text-[13px] font-medium">مقایسه با دوره‌ی قبل</span>
+          </div>
+        </div>
+        <div x-show="activeChips.length" x-cloak class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+          <span class="text-[12px] text-subtle">فیلترهای فعال:</span>
+          <template x-for="c in activeChips" :key="c.key">
+            <span class="chip"><span x-text="c.label"></span>
+              <button type="button" class="chip-remove" @click="filters[c.key] = 'all'" :aria-label="'حذف فیلتر ' + c.label"><i class="ti ti-x text-[12px]"></i></button>
+            </span>
+          </template>
+          <button type="button" class="link text-[12px]" @click="resetFilters()">پاک کردن همه</button>
+        </div>
+      </section>
+
+      <!-- Error state -->
+      <div x-show="error" x-cloak class="alert alert-danger" role="alert">
+        <i class="ti ti-alert-circle text-[20px] text-danger"></i>
+        <div class="flex-1">
+          <p class="alert-title text-danger">دریافت داده‌های این منطقه ناموفق بود</p>
+          <p class="alert-body">سرویس گزارش‌گیری فروش بین‌المللی پاسخ نداد. چند لحظه بعد دوباره تلاش کنید یا منطقه‌ی دیگری انتخاب کنید.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm self-center" @click="load()"><i class="ti ti-refresh text-[15px]"></i>تلاش دوباره</button>
+      </div>
+
+      <!-- Summary stats -->
+      <section class="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="خلاصه‌ی عملکرد">
+        <template x-for="s in stats" :key="s.key">
+          <article class="card p-4 sm:p-5">
+            <template x-if="loading">
+              <div class="space-y-3"><div class="skeleton h-3.5 w-24"></div><div class="skeleton h-6 w-32"></div><div class="skeleton h-3 w-20"></div></div>
+            </template>
+            <template x-if="!loading">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="grid size-8 place-items-center rounded-lg" :class="tones[s.tone].soft"><i class="ti text-[17px]" :class="'ti-' + s.icon"></i></span>
+                  <p class="stat-label" x-text="s.label"></p>
+                </div>
+                <p class="mt-3 flex flex-wrap items-baseline gap-1.5">
+                  <span class="stat-value text-[20px] sm:text-[24px]" dir="ltr" x-text="s.value"></span>
+                  <span class="text-[12px] text-subtle" x-text="s.unit"></span>
+                </p>
+                <p x-show="filters.compare" class="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+                  <span class="badge" :class="s.delta >= 0 ? 'badge-success' : 'badge-danger'">
+                    <i class="ti text-[13px]" :class="s.delta >= 0 ? 'ti-trending-up' : 'ti-trending-down'"></i>
+                    <span dir="ltr" class="tabular-nums" x-text="(s.delta >= 0 ? '+' : '') + s.delta.toFixed(1) + '%'"></span>
+                  </span>
+                  <span class="text-subtle">نسبت به دوره‌ی قبل</span>
+                </p>
+              </div>
+            </template>
+          </article>
+        </template>
+      </section>
+
+      <!-- Row 1: line + radial -->
+      <section class="grid gap-6 xl:grid-cols-12">
+        <article class="card relative min-w-0 xl:col-span-8">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">روند درآمد روزانه</h2>
+              <p class="card-sub">درآمد هر روز <span x-show="filters.compare">در مقایسه با دوره‌ی مشابه قبل</span></p>
+            </div>
+            <div class="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
+              <span class="flex items-center gap-2"><span class="h-0.5 w-4 rounded bg-chart-1"></span><span class="text-muted">دوره‌ی جاری</span></span>
+              <span x-show="filters.compare" class="flex items-center gap-2"><span class="h-0 w-4 border-t-2 border-dashed border-chart-5"></span><span class="text-muted">دوره‌ی قبل</span></span>
+            </div>
+          </div>
+          <div class="px-2 pb-2" dir="ltr"><div id="chart-line" class="min-h-[300px]"></div></div>
+          <div x-show="loading" x-cloak class="absolute inset-0 grid place-items-center rounded-xl bg-surface/70" aria-label="در حال بارگذاری"><span class="spinner spinner-lg text-primary"></span></div>
+        </article>
+
+        <article class="card relative flex flex-col xl:col-span-4">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">تحقق اهداف</h2>
+              <p class="card-sub">پیشرفت نسبت به هدف‌های تعیین‌شده‌ی این دوره</p>
+            </div>
+          </div>
+          <div class="px-3" dir="ltr"><div id="chart-radial" class="min-h-[250px]"></div></div>
+          <ul class="mt-auto space-y-2.5 px-5 pb-5">
+            <template x-for="(g, i) in data.goals" :key="g.name">
+              <li class="flex items-center gap-3 text-[13px]">
+                <span class="size-2.5 shrink-0 rounded-[3px]" :style="{ background: 'var(--chart-' + (i + 1) + ')' }"></span>
+                <span class="flex-1 truncate text-muted" x-text="g.name"></span>
+                <span class="text-[12px] text-subtle" x-html="g.target"></span>
+                <span class="w-11 text-end font-semibold tabular-nums" dir="ltr" x-text="g.pct + '%'"></span>
+              </li>
+            </template>
+          </ul>
+          <div x-show="loading" x-cloak class="absolute inset-0 grid place-items-center rounded-xl bg-surface/70"><span class="spinner spinner-lg text-primary"></span></div>
+        </article>
+      </section>
+
+      <!-- Row 2: stacked bar + funnel -->
+      <section class="grid gap-6 xl:grid-cols-12">
+        <article class="card relative min-w-0 xl:col-span-7">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">فروش ماهانه به تفکیک دسته‌بندی</h2>
+              <p class="card-sub">مبلغ فروش شش ماه اخیر، به میلیون تومان</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pt-3 text-[12px]">
+            <template x-for="(c, i) in categories" :key="c">
+              <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" :style="{ background: 'var(--chart-' + (i + 1) + ')' }"></span><span class="text-muted" x-text="c"></span></span>
+            </template>
+          </div>
+          <div class="px-2 pb-2" dir="ltr"><div id="chart-stacked" class="min-h-[300px]"></div></div>
+          <div x-show="loading" x-cloak class="absolute inset-0 grid place-items-center rounded-xl bg-surface/70"><span class="spinner spinner-lg text-primary"></span></div>
+        </article>
+
+        <article class="card relative min-w-0 xl:col-span-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">قیف تبدیل خرید</h2>
+              <p class="card-sub">از بازدید فروشگاه تا پرداخت موفق</p>
+            </div>
+            <span class="badge badge-primary">نرخ تبدیل کل <span dir="ltr" class="tabular-nums" x-text="data.funnelRate + '%'"></span></span>
+          </div>
+          <ol class="space-y-4 px-5 pt-5 pb-5" aria-label="مراحل قیف تبدیل">
+            <template x-for="(st, i) in data.funnel" :key="st.name">
+              <li>
+                <div class="mb-1.5 flex items-center justify-between gap-3 text-[12.5px]">
+                  <span class="flex items-center gap-2 font-medium"><span class="grid size-5 place-items-center rounded-md bg-fg/[.06] text-[11px] tabular-nums text-muted" x-text="i + 1"></span><span x-text="st.name"></span></span>
+                  <span class="flex items-center gap-2">
+                    <span class="font-semibold tabular-nums" x-text="fmt(st.value)"></span>
+                    <span class="w-14 text-end text-[11.5px] tabular-nums text-subtle" dir="ltr" x-text="(st.value / data.funnel[0].value * 100).toFixed(1) + '%'"></span>
+                  </span>
+                </div>
+                <div class="h-7 overflow-hidden rounded-md bg-fg/[.04]" role="img" :aria-label="st.name + ': ' + fmt(st.value)">
+                  <div class="h-full rounded-md transition-all duration-700" :style="{ width: Math.max(2, st.value / data.funnel[0].value * 100) + '%', background: 'var(--chart-' + [1, 1, 2, 2, 2][i] + ')', opacity: 1 - i * 0.12 }"></div>
+                </div>
+                <p x-show="i > 0" class="mt-1 text-[11px] text-subtle">ریزش از مرحله‌ی قبل: <span dir="ltr" class="tabular-nums" x-text="i > 0 ? (100 - st.value / data.funnel[i - 1].value * 100).toFixed(1) + '%' : ''"></span></p>
+              </li>
+            </template>
+          </ol>
+          <div x-show="loading" x-cloak class="absolute inset-0 grid place-items-center rounded-xl bg-surface/70"><span class="spinner spinner-lg text-primary"></span></div>
+        </article>
+      </section>
+
+      <!-- Heatmap -->
+      <article class="card relative min-w-0">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">زمان‌بندی سفارش‌ها</h2>
+            <p class="card-sub">تعداد سفارش در هر ساعت از روزهای هفته؛ رنگ پررنگ‌تر یعنی سفارش بیشتر</p>
+          </div>
+          <div class="flex items-center gap-2 text-[11.5px] text-subtle">
+            <span>کم</span>
+            <span class="flex h-2.5 w-28 overflow-hidden rounded-full" dir="ltr">
+              <span class="flex-1 bg-chart-1/10"></span><span class="flex-1 bg-chart-1/30"></span><span class="flex-1 bg-chart-1/55"></span><span class="flex-1 bg-chart-1/80"></span><span class="flex-1 bg-chart-1"></span>
+            </span>
+            <span>زیاد</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto px-2 pb-2" dir="ltr">
+          <div id="chart-heatmap" class="min-h-[320px] min-w-[760px]"></div>
+        </div>
+        <p class="border-t border-line px-5 py-3 text-[12.5px] text-muted">
+          <i class="ti ti-bulb text-[16px] text-warning align-[-3px]"></i>
+          بیشترین سفارش‌ها <span class="font-medium text-fg" x-text="data.peak"></span> ثبت می‌شود؛ زمان مناسبی برای اجرای کمپین‌های تخفیف است.
+        </p>
+        <div x-show="loading" x-cloak class="absolute inset-0 grid place-items-center rounded-xl bg-surface/70"><span class="spinner spinner-lg text-primary"></span></div>
+      </article>
+
+      <!-- Data table -->
+      <article class="card min-w-0" x-data="Arman.compose(Arman.table({ rows: [], per: 8, sortKey: 'revenue', sortDir: 'desc', searchKeys: ['name', 'sku', 'category'] }), productTable())">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">پرفروش‌ترین محصولات</h2>
+            <p class="card-sub">عملکرد محصولات در بازه‌ی انتخاب‌شده</p>
+          </div>
+          <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div class="relative min-w-0 flex-1 sm:w-60 sm:flex-none">
+              <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+              <input type="search" x-model.debounce.150ms="q" class="input h-9 ps-9" placeholder="جستجوی محصول یا کد کالا" aria-label="جستجو در محصولات">
+            </div>
+            <button type="button" class="btn btn-secondary" @click="exportCSV()"><i class="ti ti-file-type-csv text-[17px] text-muted"></i>CSV</button>
+            <button type="button" class="btn btn-secondary" @click="exportOther('Excel')"><i class="ti ti-file-spreadsheet text-[17px] text-muted"></i>اکسل</button>
+          </div>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="table min-w-[760px]">
+            <thead>
+              <tr>
+                <th scope="col" class="w-12">رتبه</th>
+                <template x-for="col in columns" :key="col.key">
+                  <th scope="col" :aria-sort="col.sortable ? ariaSort(col.key) : null" :class="col.cls">
+                    <template x-if="col.sortable">
+                      <button type="button" class="th-sort" @click="sort(col.key)"><span x-text="col.label"></span><i class="ti text-[14px]" :class="sortIcon(col.key)"></i></button>
+                    </template>
+                    <template x-if="!col.sortable"><span x-text="col.label"></span></template>
+                  </th>
+                </template>
+              </tr>
+            </thead>
+            <tbody class="whitespace-nowrap">
+              <template x-if="loading">
+                <template x-for="i in 5" :key="'sk' + i">
+                  <tr>
+                    <td><div class="skeleton h-4 w-5"></div></td>
+                    <td><div class="flex items-center gap-3"><div class="skeleton size-9 rounded-lg"></div><div class="space-y-1.5"><div class="skeleton h-3.5 w-36"></div><div class="skeleton h-3 w-20"></div></div></div></td>
+                    <td><div class="skeleton h-3.5 w-20"></div></td>
+                    <td><div class="skeleton h-3.5 w-12"></div></td>
+                    <td><div class="skeleton h-3.5 w-24"></div></td>
+                    <td><div class="skeleton h-3.5 w-28"></div></td>
+                    <td><div class="skeleton h-5 w-14"></div></td>
+                  </tr>
+                </template>
+              </template>
+              <template x-if="!loading">
+                <template x-for="r in paged" :key="r.id">
+                  <tr>
+                    <td class="font-semibold tabular-nums text-muted" x-text="r.rank"></td>
+                    <td>
+                      <div class="flex items-center gap-3">
+                        <span class="grid size-9 shrink-0 place-items-center rounded-lg" :class="avatarTone(r.category)"><i class="ti text-[18px]" :class="'ti-' + r.icon"></i></span>
+                        <div class="min-w-0">
+                          <p class="truncate font-medium" x-text="r.name"></p>
+                          <p class="mt-0.5 text-start text-[11.5px] text-subtle"><span dir="ltr" class="tabular-nums" x-text="r.sku"></span></p>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="text-muted" x-text="r.category"></td>
+                    <td class="tabular-nums" x-text="fmt(r.units)"></td>
+                    <td><span class="font-semibold tabular-nums" x-text="fmt(r.revenue)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                    <td>
+                      <div class="flex items-center gap-2.5">
+                        <div class="progress w-20"><div class="progress-bar" :style="{ width: (r.share / maxShare * 100) + '%' }"></div></div>
+                        <span class="text-[12px] tabular-nums text-muted" dir="ltr" x-text="r.share.toFixed(1) + '%'"></span>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="badge" :class="r.change >= 0 ? 'badge-success' : 'badge-danger'">
+                        <i class="ti text-[13px]" :class="r.change >= 0 ? 'ti-arrow-up-right' : 'ti-arrow-down-right'"></i>
+                        <span dir="ltr" class="tabular-nums" x-text="(r.change >= 0 ? '+' : '') + r.change.toFixed(1) + '%'"></span>
+                      </span>
+                    </td>
+                  </tr>
+                </template>
+              </template>
+              <tr x-show="!loading && !total" x-cloak>
+                <td colspan="7" class="border-0">
+                  <div class="empty py-10">
+                    <span class="empty-icon"><i class="ti ti-file-search"></i></span>
+                    <p class="empty-title">محصولی پیدا نشد</p>
+                    <p class="empty-text">برای «<span x-text="q"></span>» نتیجه‌ای در این بازه وجود ندارد. عبارت دیگری را امتحان کنید.</p>
+                    <button type="button" class="btn btn-secondary btn-sm mt-4" @click="q = ''">پاک کردن جستجو</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="border-t border-line" data-ui="pagination" data-noun="محصول" data-sizes="8,16,24"></div>
+      </article>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Demo data ---------- */
+    const RP_CATEGORIES = ['کنسول بازی', 'لوازم جانبی', 'بازی‌ها', 'گیفت کارت'];
+    const RP_CHANNELS = [
+      { id: 'all', label: 'همه‌ی کانال‌ها' },
+      { id: 'web', label: 'وب‌سایت' },
+      { id: 'app', label: 'اپلیکیشن موبایل' },
+      { id: 'store', label: 'فروش حضوری' },
+    ];
+    const RP_REGIONS = [
+      { id: 'all', label: 'همه‌ی مناطق' },
+      { id: 'tehran', label: 'تهران' },
+      { id: 'big', label: 'کلان‌شهرها' },
+      { id: 'other', label: 'سایر شهرها' },
+      { id: 'intl', label: 'ارسال بین‌المللی' },
+    ];
+    const RP_PRODUCTS = [
+      { name: 'کنسول پلی‌استیشن 5 اسلیم', sku: 'PS5-SLM-1TB', category: 'کنسول بازی', icon: 'device-gamepad-2', price: 38900000 },
+      { name: 'کنسول ایکس‌باکس سری X', sku: 'XBX-SRX-1TB', category: 'کنسول بازی', icon: 'device-gamepad-2', price: 34500000 },
+      { name: 'نینتندو سوییچ OLED', sku: 'NSW-OLED-WH', category: 'کنسول بازی', icon: 'device-nintendo', price: 21800000 },
+      { name: 'دسته‌ی بازی بی‌سیم سفید', sku: 'DS-WL-WHT', category: 'لوازم جانبی', icon: 'device-gamepad', price: 4850000 },
+      { name: 'هدست بی‌سیم مدل H7', sku: 'HS-H7-BLK', category: 'لوازم جانبی', icon: 'headphones', price: 6200000 },
+      { name: 'پایه‌ی شارژ دوتایی دسته', sku: 'CH-DUO-01', category: 'لوازم جانبی', icon: 'battery-charging', price: 1350000 },
+      { name: 'فرمان بازی با پدال', sku: 'WH-PRO-900', category: 'لوازم جانبی', icon: 'steering-wheel', price: 18700000 },
+      { name: 'بازی «افسانه‌ی کوهستان»', sku: 'GM-LGD-MTN', category: 'بازی‌ها', icon: 'disc', price: 3400000 },
+      { name: 'بازی فوتبال فصل 1405', sku: 'GM-FTB-1405', category: 'بازی‌ها', icon: 'ball-football', price: 3900000 },
+      { name: 'بازی ماشین‌سواری «جاده‌ی شب»', sku: 'GM-NGT-RD', category: 'بازی‌ها', icon: 'car', price: 2950000 },
+      { name: 'بازی ماجرایی «سایه‌ها»', sku: 'GM-SHD-02', category: 'بازی‌ها', icon: 'sword', price: 3150000 },
+      { name: 'گیفت کارت پلی‌استیشن 50 دلاری', sku: 'GC-PSN-50', category: 'گیفت کارت', icon: 'gift-card', price: 3600000 },
+      { name: 'گیفت کارت ایکس‌باکس 25 دلاری', sku: 'GC-XBX-25', category: 'گیفت کارت', icon: 'gift-card', price: 1850000 },
+      { name: 'اشتراک سه‌ماهه‌ی بازی آنلاین', sku: 'SUB-ONL-3M', category: 'گیفت کارت', icon: 'ticket', price: 2400000 },
+      { name: 'کیف حمل کنسول دستی', sku: 'BG-NSW-01', category: 'لوازم جانبی', icon: 'briefcase', price: 980000 },
+      { name: 'کارت حافظه‌ی 256 گیگابایتی', sku: 'MC-256-SD', category: 'لوازم جانبی', icon: 'device-sd-card', price: 1650000 },
+      { name: 'بازی پازل «باغ اعداد»', sku: 'GM-PZL-07', category: 'بازی‌ها', icon: 'puzzle', price: 1450000 },
+      { name: 'کنسول دستی بازی‌های کلاسیک', sku: 'RTR-HND-02', category: 'کنسول بازی', icon: 'device-gamepad-3', price: 5900000 },
+    ];
+    const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+
+    function hashStr(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 2147483646; return h + 1; }
+
+    /** Build every dataset for the current filters (deterministic per filter combination). */
+    function buildReport(f) {
+      const rnd = seeded(hashStr(JSON.stringify(f)));
+      const start = f.range.start, end = f.range.end || f.range.start;
+      const days = Math.max(1, Math.min(62, Jalali.diff(start, end) + 1));
+      const chF = { all: 1, web: .62, app: .28, store: .1 }[f.channel];
+      const rgF = { all: 1, tehran: .44, big: .34, other: .22, intl: .05 }[f.region];
+      const catF = f.category === 'all' ? 1 : .3;
+      const scale = chF * rgF * catF;
+
+      const labels = [], current = [], previous = [];
+      for (let i = 0; i < days; i++) {
+        const d = Jalali.addDays(start, i);
+        const wd = Jalali.parse(d);
+        const weekend = Jalali.weekday(wd.jy, wd.jm, wd.jd) >= 5;
+        labels.push(Jalali.label(d, false));
+        current.push(Math.round((150 + i * 2.4 + rnd() * 60 + (weekend ? 40 : 0)) * scale * 10) / 10);
+        previous.push(Math.round((135 + i * 1.6 + rnd() * 55 + (weekend ? 30 : 0)) * scale * 10) / 10);
+      }
+
+      const endJ = Jalali.parse(end);
+      const months = [];
+      for (let i = 5; i >= 0; i--) months.push(Jalali.months[((endJ.jm - 1 - i) % 12 + 12) % 12]);
+      const stacked = RP_CATEGORIES.map((c, ci) => ({
+        name: c,
+        data: months.map((_, mi) => (f.category !== 'all' && f.category !== c) ? 0
+          : Math.round(([1400, 760, 520, 310][ci] + mi * [60, 30, 25, 18][ci] + rnd() * 220) * chF * rgF)),
+      }));
+
+      const top = 186000 * scale;
+      const steps = [1, .46, .19, .085, .0325 + rnd() * .006];
+      const funnel = ['بازدید فروشگاه', 'مشاهده‌ی محصول', 'افزودن به سبد', 'شروع پرداخت', 'خرید موفق'].map((n, i) => ({ name: n, value: Math.round(top * steps[i]) }));
+
+      const heat = Jalali.weekdays.map((day, di) => ({
+        name: day,
+        data: HOURS.map((h, hi) => {
+          const curve = hi < 8 ? .08 : hi < 12 ? .45 : hi < 17 ? .6 : hi < 21 ? .85 : hi < 23 ? 1 : .55;
+          const dayF = di >= 5 ? 1.25 : di === 4 ? 1.1 : 1;
+          return { x: h, y: Math.round((curve * dayF * 40 + rnd() * 12) * scale) };
+        }),
+      }));
+      let peak = { v: -1 };
+      heat.forEach((s) => s.data.forEach((c) => { if (c.y > peak.v) peak = { v: c.y, day: s.name, hour: c.x }; }));
+
+      const totalRevenue = current.reduce((a, b) => a + b, 0) * 1e6;
+      const prevRevenue = previous.reduce((a, b) => a + b, 0) * 1e6;
+      const orders = Math.round(totalRevenue / 9200000);
+      const goals = [
+        { name: 'هدف فروش ماهانه', target: 'هدف: <span dir="ltr" class="tabular-nums">4.5</span> میلیارد', pct: Math.min(100, Math.round(62 + rnd() * 30)) },
+        { name: 'نرخ تبدیل', target: 'هدف: <span dir="ltr" class="tabular-nums">3.5%</span>', pct: Math.min(100, Math.round(70 + rnd() * 25)) },
+        { name: 'مشتریان بازگشتی', target: 'هدف: <span dir="ltr" class="tabular-nums">1,200</span> نفر', pct: Math.min(100, Math.round(45 + rnd() * 35)) },
+      ];
+
+      const products = RP_PRODUCTS
+        .filter((p) => f.category === 'all' || p.category === f.category)
+        .map((p, i) => {
+          const units = Math.max(1, Math.round((40 + rnd() * 260) * scale * (p.price > 20e6 ? .35 : 1) * (f.category === 'all' ? 1 : 3)));
+          return { ...p, id: p.sku, units, revenue: units * p.price, change: Math.round((rnd() * 50 - 15) * 10) / 10 };
+        })
+        .sort((a, b) => b.revenue - a.revenue);
+      const sum = products.reduce((a, b) => a + b.revenue, 0) || 1;
+      products.forEach((p, i) => { p.rank = i + 1; p.share = (p.revenue / sum) * 100; });
+
+      return {
+        labels, current, previous, months, stacked, funnel, heat, goals, products,
+        peak: `${peak.day}‌ها حدود ساعت ${peak.hour}:00`,
+        funnelRate: ((funnel[4].value / funnel[0].value) * 100).toFixed(2),
+        totals: {
+          revenue: totalRevenue, prevRevenue, orders,
+          prevOrders: Math.round(prevRevenue / 9600000),
+          aov: totalRevenue / Math.max(1, orders),
+          conv: funnel[4].value / funnel[0].value * 100,
+        },
+      };
+    }
+
+    /* Module-level state read by chart builders (re-run on theme change). */
+    let RP = null;
+
+    function lineOptions() {
+      const p = Charts.palette(), b = Charts.base(p), d = RP.data, compare = RP.filters.compare;
+      const el = document.getElementById('chart-line');
+      const step = Math.max(1, Math.ceil(d.labels.length / Math.max(3, Math.floor((el ? el.offsetWidth : 800) / 75))));
+      const series = [{ name: 'دوره‌ی جاری', data: d.current }];
+      if (compare) series.push({ name: 'دوره‌ی قبل', data: d.previous });
+      return {
+        ...b,
+        chart: { ...b.chart, type: 'line', height: 300 },
+        series,
+        colors: [p.c1, p.c5],
+        stroke: { curve: 'smooth', width: [2.5, 2], dashArray: [0, 6] },
+        markers: { size: 0, strokeWidth: 2, strokeColors: p.surface, hover: { size: 5 } },
+        xaxis: { ...b.xaxis, categories: d.labels, labels: { ...b.xaxis.labels, formatter: (v) => { const i = d.labels.indexOf(v); return i < 0 || i % step === 0 ? v : ''; } } },
+        yaxis: { opposite: true, labels: { style: { colors: p.muted, fontSize: '11px' }, formatter: (v) => fmt(Math.round(v)) } },
+        grid: { ...b.grid, padding: { left: 24, right: 12, top: -8 } },
+        tooltip: {
+          shared: true, intersect: false,
+          custom: ({ dataPointIndex, w }) => Charts.tip(d.labels[dataPointIndex],
+            w.globals.series.map((s, i) => ({ color: w.globals.colors[i], name: w.globals.seriesNames[i], value: fmt(s[dataPointIndex]), unit: 'میلیون تومان' }))),
+        },
+      };
+    }
+
+    function radialOptions() {
+      const p = Charts.palette(), b = Charts.base(p), g = RP.data.goals;
+      return {
+        chart: { ...b.chart, type: 'radialBar', height: 260 },
+        theme: b.theme,
+        series: g.map((x) => x.pct),
+        labels: g.map((x) => x.name),
+        colors: [p.c1, p.c2, p.c3],
+        plotOptions: { radialBar: {
+          hollow: { size: '38%' },
+          track: { background: p.line, strokeWidth: '100%', margin: 6 },
+          dataLabels: {
+            name: { fontSize: '12px', color: p.muted, offsetY: 18 },
+            value: { fontSize: '22px', fontWeight: 700, color: p.fg, offsetY: -12, formatter: (v) => Math.round(v) + '%' },
+            total: { show: true, label: 'میانگین', fontSize: '12px', color: p.muted, formatter: () => Math.round(g.reduce((a, x) => a + x.pct, 0) / g.length) + '%' },
+          },
+        } },
+        stroke: { lineCap: 'round' },
+        legend: { show: false },
+      };
+    }
+
+    function stackedOptions() {
+      const p = Charts.palette(), b = Charts.base(p), d = RP.data;
+      return {
+        ...b,
+        chart: { ...b.chart, type: 'bar', height: 300, stacked: true },
+        series: d.stacked,
+        colors: p.series.slice(0, 4),
+        plotOptions: { bar: { columnWidth: '46%', borderRadius: 4, borderRadiusApplication: 'end', borderRadiusWhenStacked: 'last' } },
+        stroke: { width: 1, colors: [p.surface] },
+        xaxis: { ...b.xaxis, categories: d.months },
+        yaxis: { opposite: true, labels: { style: { colors: p.muted, fontSize: '11px' }, formatter: (v) => fmt(Math.round(v)) } },
+        tooltip: {
+          shared: true, intersect: false,
+          custom: ({ dataPointIndex, w }) => {
+            const rows = w.globals.series.map((s, i) => ({ color: w.globals.colors[i], name: w.globals.seriesNames[i], value: fmt(s[dataPointIndex]), unit: 'میلیون' })).filter((r) => r.value !== '0');
+            const total = w.globals.series.reduce((a, s) => a + s[dataPointIndex], 0);
+            return Charts.tip(d.months[dataPointIndex] + ' · مجموع ' + fmt(total) + ' میلیون تومان', rows.reverse());
+          },
+        },
+      };
+    }
+
+    function heatOptions() {
+      const p = Charts.palette(), b = Charts.base(p), d = RP.data;
+      return {
+        ...b,
+        chart: { ...b.chart, type: 'heatmap', height: 320 },
+        series: [...d.heat].reverse(),
+        colors: [p.c1],
+        plotOptions: { heatmap: { radius: 4, enableShades: true, shadeIntensity: .85, useFillColorAsStroke: false } },
+        stroke: { width: 2, colors: [p.surface] },
+        grid: { ...b.grid, padding: { left: 6, right: 6, top: -10 } },
+        xaxis: { ...b.xaxis, categories: HOURS, labels: { ...b.xaxis.labels, formatter: (v) => v } },
+        yaxis: { labels: { style: { colors: p.muted, fontSize: '11.5px' } } },
+        tooltip: {
+          custom: ({ seriesIndex, dataPointIndex, w }) => {
+            const s = w.config.series[seriesIndex];
+            return Charts.tip(s.name + '، ساعت ' + s.data[dataPointIndex].x + ':00', [{ color: p.c1, name: 'سفارش', value: fmt(s.data[dataPointIndex].y) }]);
+          },
+        },
+      };
+    }
+
+    /* ---------- Page component ---------- */
+    function reportsPage() {
+      const today = Jalali.todayStr();
+      const defaults = { range: { start: Jalali.addDays(today, -29), end: today }, channel: 'all', category: 'all', region: 'all', compare: true };
+      return {
+        tones: TONES,
+        channels: RP_CHANNELS,
+        categories: RP_CATEGORIES,
+        regions: RP_REGIONS,
+        filters: JSON.parse(JSON.stringify(defaults)),
+        loading: true,
+        error: false,
+        data: buildReport(defaults),
+        charts: [],
+        _timer: null,
+
+        get activeChips() {
+          const out = [];
+          if (this.filters.channel !== 'all') out.push({ key: 'channel', label: RP_CHANNELS.find((c) => c.id === this.filters.channel).label });
+          if (this.filters.category !== 'all') out.push({ key: 'category', label: this.filters.category });
+          if (this.filters.region !== 'all') out.push({ key: 'region', label: RP_REGIONS.find((r) => r.id === this.filters.region).label });
+          return out;
+        },
+        get stats() {
+          const t = this.data.totals, c = (a, b) => b ? ((a - b) / b) * 100 : 0;
+          return [
+            { key: 'rev', label: 'درآمد دوره', icon: 'wallet', tone: 'primary', value: (t.revenue / 1e9).toFixed(2), unit: 'میلیارد تومان', delta: c(t.revenue, t.prevRevenue) },
+            { key: 'ord', label: 'تعداد سفارش', icon: 'shopping-bag', tone: 'info', value: fmt(t.orders), unit: 'سفارش', delta: c(t.orders, t.prevOrders) },
+            { key: 'aov', label: 'میانگین سبد خرید', icon: 'basket', tone: 'success', value: fmt(Math.round(t.aov / 1000) * 1000), unit: 'تومان', delta: 3.4 },
+            { key: 'conv', label: 'نرخ تبدیل', icon: 'chart-arrows-vertical', tone: 'warning', value: t.conv.toFixed(2) + '%', unit: '', delta: -0.6 },
+          ];
+        },
+
+        async init() {
+          RP = this;
+          this.$watch('filters', () => {
+            if (!this.filters.range || !this.filters.range.end) return;
+            this.load();
+          });
+          await this.load(true);
+        },
+        resetFilters() {
+          this.filters = JSON.parse(JSON.stringify(defaults));
+        },
+        async load(first) {
+          this.loading = true;
+          this.error = false;
+          clearTimeout(this._timer);
+          await new Promise((r) => { this._timer = setTimeout(r, first ? 650 : 550); });
+          if (this.filters.region === 'intl') {
+            this.loading = false;
+            this.error = true;
+            return;
+          }
+          this.data = buildReport(JSON.parse(JSON.stringify(this.filters)));
+          this.loading = false;
+          window.dispatchEvent(new CustomEvent('report-data', { detail: this.data.products }));
+          await this.$nextTick();
+          if (!this.charts.length) {
+            this.charts = [
+              await Charts.create('#chart-line', lineOptions),
+              await Charts.create('#chart-radial', radialOptions),
+              await Charts.create('#chart-stacked', stackedOptions),
+              await Charts.create('#chart-heatmap', heatOptions),
+            ];
+          } else {
+            Charts.refresh();
+          }
+        },
+        csvRows(rows) {
+          return [
+            ['رتبه', 'محصول', 'کد کالا', 'دسته‌بندی', 'تعداد فروش', 'درآمد (تومان)', 'سهم از فروش (%)', 'تغییر (%)'],
+            ...rows.map((r) => [r.rank, r.name, r.sku, r.category, r.units, r.revenue, r.share.toFixed(1), r.change.toFixed(1)]),
+          ];
+        },
+        exportCSV(rows) {
+          const r = this.filters.range;
+          const name = 'sales-report-' + r.start.replace(/\//g, '') + '-' + (r.end || r.start).replace(/\//g, '') + '.csv';
+          Arman.downloadCSV(name, this.csvRows(rows || this.data.products));
+          notify('success', 'خروجی آماده شد', 'فایل CSV گزارش دانلود شد.');
+        },
+        exportOther(kind) {
+          notify('info', 'در حال آماده‌سازی', 'فایل ' + kind + ' تا چند لحظه‌ی دیگر برای ایمیل شما ارسال می‌شود.');
+        },
+      };
+    }
+
+    /* Table controller extension: receives rows from the page component. */
+    function productTable() {
+      return {
+        columns: [
+          { key: 'name', label: 'محصول', sortable: true },
+          { key: 'category', label: 'دسته‌بندی', sortable: true },
+          { key: 'units', label: 'تعداد فروش', sortable: true },
+          { key: 'revenue', label: 'درآمد', sortable: true },
+          { key: 'share', label: 'سهم از فروش', sortable: true },
+          { key: 'change', label: 'تغییر', sortable: true },
+        ],
+        get maxShare() { return Math.max(1, ...this.rows.map((r) => r.share)); },
+        init() {
+          this.tableInit();
+          this.rows = RP ? RP.data.products : [];
+          window.addEventListener('report-data', (e) => { this.rows = e.detail; });
+        },
+        exportCSV() { RP.exportCSV(this.sorted); },
+      };
+    }
+  </script>
+</body>
+</html>
