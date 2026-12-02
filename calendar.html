@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تقویم · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="calendar">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="calendarPage()" @keydown.window="onKey($event)">
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">تقویم</h1>
+          <p class="page-sub">برنامه‌ی کمپین‌ها، جلسه‌ها و ارسال‌های فروشگاه به تاریخ شمسی</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" @click="openNew(selected)"><i class="ti ti-plus text-[17px]"></i>رویداد جدید</button>
+        </div>
+      </section>
+
+      <section class="grid items-start gap-6 xl:grid-cols-12">
+        <!-- Month grid -->
+        <article class="card min-w-0 xl:col-span-9">
+          <div class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+            <div class="flex items-center gap-1">
+              <button type="button" class="icon-btn size-8" @click="prev()" aria-label="ماه قبل" data-tip="ماه قبل"><i class="ti ti-chevron-right text-[18px]"></i></button>
+              <button type="button" class="icon-btn size-8" @click="next()" aria-label="ماه بعد" data-tip="ماه بعد"><i class="ti ti-chevron-left text-[18px]"></i></button>
+            </div>
+            <h2 class="text-[16px] font-semibold" aria-live="polite"><span x-text="monthName"></span> <span class="tabular-nums" x-text="view.jy"></span></h2>
+            <button type="button" class="btn btn-secondary btn-sm ms-auto" @click="goToday()" :disabled="isCurrentMonth && selected === today">امروز</button>
+          </div>
+
+          <div class="grid grid-cols-7 border-b border-line text-center text-[12px] font-medium text-muted" aria-hidden="true">
+            <template x-for="(w, i) in weekdays" :key="i">
+              <div class="py-2.5" :class="i === 6 && 'text-danger'"><span class="hidden sm:inline" x-text="w"></span><span class="sm:hidden" x-text="weekdaysShort[i]"></span></div>
+            </template>
+          </div>
+
+          <div class="grid grid-cols-7" role="grid" :aria-label="'تقویم ' + monthName + ' ' + view.jy">
+            <template x-for="c in cells" :key="c.str">
+              <div role="gridcell" class="group relative min-h-16 border-b border-line p-1 transition sm:min-h-28 sm:p-1.5"
+                   :class="[c.col !== 6 ? 'border-e' : '', c.col === 6 ? 'bg-danger/[.035]' : '', !c.inMonth ? 'bg-canvas/70' : '', selected === c.str ? 'ring-2 ring-inset ring-primary/50' : '']"
+                   :aria-selected="String(selected === c.str)" @click="select(c.str)" @dblclick="openNew(c.str)">
+                <button type="button" class="mx-auto grid size-7 place-items-center rounded-full text-[12.5px] tabular-nums transition sm:mx-0"
+                        :class="c.str === today ? 'bg-primary font-bold text-primary-fg' : (!c.inMonth ? 'text-subtle' : (c.col === 6 ? 'text-danger font-medium' : 'font-medium hover:bg-fg/5'))"
+                        :aria-label="c.label + (c.str === today ? '، امروز' : '') + (eventsOn(c.str).length ? '، ' + eventsOn(c.str).length + ' رویداد' : '')"
+                        :aria-current="c.str === today ? 'date' : null"
+                        @click.stop="select(c.str)" x-text="c.day"></button>
+                <!-- chips (tablet and up) -->
+                <div class="mt-1 hidden space-y-1 sm:block">
+                  <template x-for="e in eventsOn(c.str).slice(0, 2)" :key="e.id">
+                    <button type="button" class="flex w-full items-center gap-1 truncate rounded-md border-s-2 px-1.5 py-0.5 text-start text-[11.5px] font-medium transition hover:brightness-95"
+                            :class="cat(e.cat).chip" @click.stop="openEdit(e)" :aria-label="'ویرایش رویداد ' + e.title">
+                      <span x-show="!e.allDay" class="shrink-0 tabular-nums opacity-80" x-text="e.start"></span>
+                      <span class="truncate" x-text="e.title"></span>
+                    </button>
+                  </template>
+                  <button type="button" x-show="eventsOn(c.str).length > 2" class="px-1.5 text-[11px] font-medium text-muted hover:text-fg" @click.stop="select(c.str)">
+                    <span class="tabular-nums" x-text="eventsOn(c.str).length - 2"></span> مورد دیگر
+                  </button>
+                </div>
+                <!-- dots (mobile) -->
+                <div class="mt-1 flex justify-center gap-0.5 sm:hidden">
+                  <template x-for="e in eventsOn(c.str).slice(0, 3)" :key="e.id"><span class="size-1.5 rounded-full" :class="cat(e.cat).dot"></span></template>
+                </div>
+              </div>
+            </template>
+          </div>
+          <p class="hidden items-center gap-1.5 px-5 py-3 text-[11.5px] text-subtle sm:flex"><i class="ti ti-info-circle text-[14px]"></i>برای ساخت رویداد روی یک روز دوبار کلیک کنید. با کلیدهای <kbd class="kbd">←</kbd> <kbd class="kbd">→</kbd> ماه را عوض کنید.</p>
+        </article>
+
+        <!-- Side: agenda + filters -->
+        <div class="grid items-start gap-6 md:grid-cols-2 xl:col-span-3 xl:grid-cols-1">
+          <article class="card">
+            <div class="card-header-bordered">
+              <div>
+                <h2 class="card-title" x-text="selectedWeekday + '، ' + Jalali.label(selected)"></h2>
+                <p class="card-sub" x-text="selected === today ? 'امروز' : relative(selected)"></p>
+              </div>
+              <button type="button" class="icon-btn size-8" @click="openNew(selected)" aria-label="افزودن رویداد به این روز" data-tip="افزودن"><i class="ti ti-plus text-[18px]"></i></button>
+            </div>
+            <ul class="divide-y divide-line" aria-label="رویدادهای روز انتخاب‌شده">
+              <template x-for="e in eventsOn(selected)" :key="e.id">
+                <li>
+                  <button type="button" class="flex w-full gap-3 px-5 py-3 text-start transition hover:bg-fg/[.03]" @click="openEdit(e)">
+                    <span class="w-1 shrink-0 rounded-full" :class="cat(e.cat).dot"></span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-[13px] font-medium leading-6" x-text="e.title"></span>
+                      <span class="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted">
+                        <i class="ti ti-clock text-[13px]"></i>
+                        <span x-show="e.allDay">تمام روز</span>
+                        <span x-show="!e.allDay" class="tabular-nums" dir="ltr" x-text="e.start + ' – ' + e.end"></span>
+                        <span class="text-line-strong">·</span><span x-text="cat(e.cat).label"></span>
+                      </span>
+                      <span x-show="e.desc" class="mt-1 block text-[12px] leading-5 text-subtle" x-text="e.desc"></span>
+                    </span>
+                  </button>
+                </li>
+              </template>
+            </ul>
+            <div x-show="!eventsOn(selected).length" class="empty py-10">
+              <span class="empty-icon size-12 text-[24px]"><i class="ti ti-calendar-off"></i></span>
+              <p class="empty-title text-[14px]">رویدادی ثبت نشده</p>
+              <p class="empty-text text-[12.5px]">برای این روز برنامه‌ای ندارید.</p>
+              <button type="button" class="btn btn-secondary btn-sm mt-3" @click="openNew(selected)"><i class="ti ti-plus text-[15px]"></i>افزودن رویداد</button>
+            </div>
+          </article>
+
+          <article class="card p-5">
+            <h2 class="section-title mb-3">دسته‌ها</h2>
+            <ul class="space-y-2.5">
+              <template x-for="c in categories" :key="c.id">
+                <li>
+                  <label class="flex cursor-pointer items-center gap-2.5 text-[13px]">
+                    <input type="checkbox" class="check" :checked="!hiddenCats.includes(c.id)" @change="toggleCat(c.id)">
+                    <span class="size-2.5 rounded-full" :class="c.dot"></span>
+                    <span class="flex-1" x-text="c.label"></span>
+                    <span class="text-[11.5px] tabular-nums text-subtle" x-text="monthCount(c.id)"></span>
+                  </label>
+                </li>
+              </template>
+            </ul>
+          </article>
+
+          <article class="card p-5">
+            <h2 class="section-title mb-3">رویدادهای پیش رو</h2>
+            <ol class="space-y-3">
+              <template x-for="e in upcoming" :key="e.id">
+                <li class="flex items-center gap-3">
+                  <span class="grid w-11 shrink-0 rounded-lg border border-line py-1 text-center leading-tight">
+                    <span class="text-[15px] font-bold tabular-nums" x-text="Jalali.parse(e.date).jd"></span>
+                    <span class="text-[10.5px] text-subtle" x-text="Jalali.months[Jalali.parse(e.date).jm - 1]"></span>
+                  </span>
+                  <button type="button" class="min-w-0 flex-1 text-start" @click="select(e.date); openEdit(e)">
+                    <span class="block truncate text-[13px] font-medium" x-text="e.title"></span>
+                    <span class="block text-[11.5px] text-subtle" x-text="cat(e.cat).label"></span>
+                  </button>
+                </li>
+              </template>
+            </ol>
+          </article>
+        </div>
+      </section>
+
+      <!-- Event modal -->
+      <div x-show="modal" x-cloak class="overlay" @keydown.escape="modal = false">
+        <div x-show="modal" x-transition.opacity class="overlay-backdrop" @click="modal = false"></div>
+        <div x-show="modal" x-trap.noscroll.inert="modal"
+             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal" role="dialog" aria-modal="true" aria-labelledby="ev-title">
+          <div class="modal-header">
+            <div class="flex gap-3">
+              <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-calendar-plus text-[21px]"></i></span>
+              <div>
+                <h2 id="ev-title" class="modal-title" x-text="form.id ? 'ویرایش رویداد' : 'رویداد جدید'"></h2>
+                <p class="mt-0.5 text-[12.5px] text-muted">جزئیات رویداد را وارد کنید.</p>
+              </div>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="modal = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+          <form class="contents" @submit.prevent="saveEvent()" novalidate>
+            <div class="modal-body space-y-4">
+              <div>
+                <label class="label label-required" for="ev-name">عنوان</label>
+                <input id="ev-name" class="input" x-model="form.title" :class="errors.title && 'is-invalid'" placeholder="مثلاً «جلسه‌ی برنامه‌ریزی کمپین»" :aria-invalid="String(!!errors.title)" aria-describedby="ev-name-err">
+                <p id="ev-name-err" x-show="errors.title" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.title"></span></p>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="ev-date">تاریخ</label>
+                  <div x-data="datePicker({ clearable: false })" x-model="form.date" data-ui="datepicker" data-id="ev-date"></div>
+                </div>
+                <div>
+                  <label class="label" for="ev-cat">دسته</label>
+                  <select id="ev-cat" class="input select" x-model="form.cat">
+                    <template x-for="c in categories" :key="c.id"><option :value="c.id" x-text="c.label" :selected="c.id === form.cat"></option></template>
+                  </select>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-4 rounded-lg border border-line px-4 py-3">
+                <div><p class="text-[13px] font-medium">تمام روز</p><p class="mt-0.5 text-[11.5px] text-muted">رویداد ساعت مشخصی ندارد.</p></div>
+                <button type="button" role="switch" class="switch" :class="form.allDay && 'is-on'" :aria-checked="String(form.allDay)" aria-label="تمام روز" @click="form.allDay = !form.allDay"><span class="switch-knob"></span></button>
+              </div>
+              <div x-show="!form.allDay" class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="label" for="ev-start">ساعت شروع</label>
+                  <input id="ev-start" type="time" dir="ltr" class="input field-ltr" x-model="form.start">
+                </div>
+                <div>
+                  <label class="label" for="ev-end">ساعت پایان</label>
+                  <input id="ev-end" type="time" dir="ltr" class="input field-ltr" x-model="form.end" :class="errors.end && 'is-invalid'" aria-describedby="ev-end-err">
+                </div>
+                <p id="ev-end-err" x-show="errors.end" class="help-error col-span-2 -mt-2"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.end"></span></p>
+              </div>
+              <div>
+                <label class="label" for="ev-desc">توضیحات</label>
+                <textarea id="ev-desc" class="textarea min-h-20" x-model="form.desc" maxlength="200" placeholder="یادداشت کوتاه برای تیم"></textarea>
+                <p class="help text-end tabular-nums" dir="ltr" x-text="form.desc.length + ' / 200'"></p>
+              </div>
+            </div>
+            <div class="modal-footer justify-between">
+              <button type="button" x-show="form.id" class="btn btn-danger-soft" @click="deleteEvent()"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+              <div class="ms-auto flex gap-2">
+                <button type="button" class="btn btn-secondary" @click="modal = false">انصراف</button>
+                <button type="submit" class="btn btn-primary"><i class="ti ti-check text-[17px]"></i><span x-text="form.id ? 'ذخیره‌ی تغییرات' : 'ثبت رویداد'"></span></button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const CATEGORIES = [
+      { id: 'campaign', label: 'کمپین و تخفیف', dot: 'bg-primary', chip: 'bg-primary/10 text-primary border-primary' },
+      { id: 'meeting', label: 'جلسه', dot: 'bg-info', chip: 'bg-info/10 text-info border-info' },
+      { id: 'shipping', label: 'ارسال و انبار', dot: 'bg-warning', chip: 'bg-warning/10 text-warning border-warning' },
+      { id: 'release', label: 'عرضه‌ی محصول', dot: 'bg-success', chip: 'bg-success/10 text-success border-success' },
+      { id: 'holiday', label: 'تعطیلی و مناسبت', dot: 'bg-danger', chip: 'bg-danger/10 text-danger border-danger' },
+    ];
+
+    /** Demo events are placed relative to the current Jalali month so the page always looks alive. */
+    function demoEvents() {
+      const t = Jalali.today();
+      const d = (day, monthOffset = 0) => {
+        let jm = t.jm + monthOffset, jy = t.jy;
+        if (jm > 12) { jm -= 12; jy++; } if (jm < 1) { jm += 12; jy--; }
+        return Jalali.format({ jy, jm, jd: Math.min(day, Jalali.monthLength(jy, jm)) });
+      };
+      const today = Jalali.todayStr();
+      return [
+        { id: 1, title: 'جلسه‌ی هفتگی تیم فروش', cat: 'meeting', date: today, allDay: false, start: '10:00', end: '11:00', desc: 'مرور فروش هفته و هدف‌های کمپین.' },
+        { id: 2, title: 'ارسال سفارش‌های عمده به شیراز', cat: 'shipping', date: today, allDay: false, start: '14:30', end: '16:00', desc: '' },
+        { id: 3, title: 'تمدید قرارداد درگاه پرداخت', cat: 'meeting', date: today, allDay: false, start: '17:00', end: '17:30', desc: '' },
+        { id: 4, title: 'شروع حراج یلدا', cat: 'campaign', date: d(25), allDay: true, start: '', end: '', desc: 'تا 30 درصد تخفیف روی کنسول‌ها و بازی‌ها.' },
+        { id: 5, title: 'شب یلدا', cat: 'holiday', date: d(30), allDay: true, start: '', end: '', desc: '' },
+        { id: 6, title: 'عرضه‌ی هدست بی‌سیم مدل H7', cat: 'release', date: d(15), allDay: false, start: '12:00', end: '13:00', desc: '' },
+        { id: 7, title: 'انبارگردانی لوازم جانبی', cat: 'shipping', date: d(4), allDay: true, start: '', end: '', desc: '' },
+        { id: 8, title: 'جلسه با تأمین‌کننده‌ی دسته‌ی بازی', cat: 'meeting', date: d(8), allDay: false, start: '11:00', end: '12:30', desc: '' },
+        { id: 9, title: 'کمپین گیفت کارت دانشجویی', cat: 'campaign', date: d(18), allDay: true, start: '', end: '', desc: '' },
+        { id: 10, title: 'بازبینی موجودی پایان ماه', cat: 'shipping', date: d(28), allDay: false, start: '09:00', end: '12:00', desc: '' },
+        { id: 11, title: 'عرضه‌ی باندل کنسول و دو بازی', cat: 'release', date: d(18), allDay: false, start: '18:00', end: '19:00', desc: '' },
+        { id: 12, title: 'وبینار آموزش فروش آنلاین', cat: 'meeting', date: d(18), allDay: false, start: '20:00', end: '21:00', desc: '' },
+        { id: 13, title: 'جشنواره‌ی کریسمس فروشگاه', cat: 'campaign', date: d(4, 1), allDay: true, start: '', end: '', desc: '' },
+        { id: 14, title: 'ارسال ویژه‌ی سفارش‌های یلدا', cat: 'shipping', date: d(26), allDay: false, start: '08:00', end: '10:00', desc: '' },
+      ];
+    }
+
+    function calendarPage() {
+      const t = Jalali.today();
+      return {
+        today: Jalali.todayStr(),
+        view: { jy: t.jy, jm: t.jm },
+        selected: Jalali.todayStr(),
+        events: demoEvents(),
+        categories: CATEGORIES,
+        hiddenCats: [],
+        weekdays: Jalali.weekdays,
+        weekdaysShort: Jalali.weekdaysShort,
+        modal: false,
+        form: { id: null, title: '', cat: 'meeting', date: Jalali.todayStr(), allDay: false, start: '10:00', end: '11:00', desc: '' },
+        errors: {},
+        seq: 100,
+
+        get monthName() { return Jalali.months[this.view.jm - 1]; },
+        get isCurrentMonth() { return this.view.jy === t.jy && this.view.jm === t.jm; },
+        get selectedWeekday() { const j = Jalali.parse(this.selected); return Jalali.weekdays[Jalali.weekday(j.jy, j.jm, j.jd)]; },
+        /** Full weeks (Saturday first) including trailing days of the neighbouring months. */
+        get cells() {
+          const { jy, jm } = this.view;
+          const offset = Jalali.weekday(jy, jm, 1);
+          const len = Jalali.monthLength(jy, jm);
+          const total = Math.ceil((offset + len) / 7) * 7;
+          const first = Jalali.format({ jy, jm, jd: 1 });
+          return Array.from({ length: total }, (_, i) => {
+            const str = Jalali.addDays(first, i - offset);
+            const j = Jalali.parse(str);
+            return { str, day: j.jd, inMonth: j.jm === jm, col: i % 7, label: Jalali.label(str) };
+          });
+        },
+        get upcoming() {
+          return this.events.filter((e) => e.date > this.today && !this.hiddenCats.includes(e.cat))
+            .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 4);
+        },
+        cat(id) { return this.categories.find((c) => c.id === id) || this.categories[0]; },
+        eventsOn(str) {
+          return this.events.filter((e) => e.date === str && !this.hiddenCats.includes(e.cat))
+            .sort((a, b) => (a.allDay ? '' : a.start).localeCompare(b.allDay ? '' : b.start));
+        },
+        monthCount(catId) {
+          const prefix = this.view.jy + '/' + String(this.view.jm).padStart(2, '0') + '/';
+          return this.events.filter((e) => e.cat === catId && e.date.startsWith(prefix)).length;
+        },
+        toggleCat(id) { this.hiddenCats = this.hiddenCats.includes(id) ? this.hiddenCats.filter((x) => x !== id) : [...this.hiddenCats, id]; },
+        relative(str) {
+          const n = Jalali.diff(this.today, str);
+          if (n === 1) return 'فردا';
+          if (n === -1) return 'دیروز';
+          return n > 0 ? n + ' روز دیگر' : Math.abs(n) + ' روز پیش';
+        },
+
+        prev() { this.view = this.view.jm === 1 ? { jy: this.view.jy - 1, jm: 12 } : { jy: this.view.jy, jm: this.view.jm - 1 }; },
+        next() { this.view = this.view.jm === 12 ? { jy: this.view.jy + 1, jm: 1 } : { jy: this.view.jy, jm: this.view.jm + 1 }; },
+        goToday() { this.view = { jy: t.jy, jm: t.jm }; this.selected = this.today; },
+        select(str) {
+          this.selected = str;
+          const j = Jalali.parse(str);
+          if (j.jm !== this.view.jm || j.jy !== this.view.jy) this.view = { jy: j.jy, jm: j.jm };
+        },
+        onKey(e) {
+          if (this.modal || e.target.closest('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); this.next(); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); this.prev(); }
+        },
+
+        openNew(date) {
+          this.form = { id: null, title: '', cat: 'meeting', date: date || this.selected, allDay: false, start: '10:00', end: '11:00', desc: '' };
+          this.errors = {}; this.modal = true;
+          this.$nextTick(() => document.getElementById('ev-name').focus());
+        },
+        openEdit(e) {
+          this.form = { ...e, start: e.start || '10:00', end: e.end || '11:00' };
+          this.errors = {}; this.modal = true;
+        },
+        saveEvent() {
+          const f = this.form;
+          this.errors = {};
+          if (!f.title.trim()) this.errors.title = 'عنوان رویداد را بنویسید.';
+          if (!f.allDay && f.end <= f.start) this.errors.end = 'ساعت پایان باید بعد از ساعت شروع باشد.';
+          if (Object.keys(this.errors).length) return;
+          const data = { ...f, title: f.title.trim(), start: f.allDay ? '' : f.start, end: f.allDay ? '' : f.end };
+          if (f.id) {
+            const i = this.events.findIndex((e) => e.id === f.id);
+            this.events.splice(i, 1, data);
+            notify('success', 'رویداد به‌روز شد', '«' + data.title + '» ذخیره شد.');
+          } else {
+            data.id = this.seq++;
+            this.events.push(data);
+            notify('success', 'رویداد ثبت شد', '«' + data.title + '» در ' + Jalali.label(data.date) + ' اضافه شد.');
+          }
+          this.modal = false;
+          this.select(data.date);
+        },
+        async deleteEvent() {
+          const f = this.form;
+          this.modal = false;
+          const ok = await Arman.confirm({ title: 'حذف رویداد', message: '«' + f.title + '» از تقویم حذف می‌شود.', confirmText: 'حذف رویداد', icon: 'trash' });
+          if (!ok) { this.modal = true; return; }
+          this.events = this.events.filter((e) => e.id !== f.id);
+          notify('success', 'رویداد حذف شد', '«' + f.title + '» از تقویم حذف شد.');
+        },
+      };
+    }
+  </script>
+</body>
+</html>

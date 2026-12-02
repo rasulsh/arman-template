@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>محصولات · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="products">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="productsPage()" @keydown.window="slashFocus($event)">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">محصولات</h1>
+          <p class="page-sub">مدیریت کالاها، قیمت‌ها و موجودی انبار فروشگاه</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="notify('info', 'درون‌ریزی محصولات', 'فایل CSV را از تنظیمات انبار بارگذاری کنید.')">
+            <i class="ti ti-upload text-[17px] text-muted"></i>درون‌ریزی
+          </button>
+          <button type="button" class="btn btn-secondary" @click="exportCSV()">
+            <i class="ti ti-download text-[17px] text-muted"></i>خروجی CSV
+          </button>
+          <a href="product-edit.html" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>افزودن محصول</a>
+        </div>
+      </section>
+
+      <!-- Summary stats -->
+      <section class="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="خلاصه‌ی موجودی">
+        <template x-for="s in stats" :key="s.label">
+          <article class="card flex items-center gap-3.5 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="TONES[s.tone].soft"><i class="ti text-[20px]" :class="'ti-' + s.icon"></i></span>
+            <div class="min-w-0">
+              <p class="truncate text-[12.5px] text-muted" x-text="s.label"></p>
+              <p class="mt-1 text-[19px] font-bold leading-none tabular-nums" x-text="fmt(s.value)"></p>
+            </div>
+          </article>
+        </template>
+      </section>
+
+      <!-- Product list -->
+      <section class="card min-w-0" aria-label="فهرست محصولات">
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center gap-2 px-4 pt-4 sm:px-5">
+          <div class="relative w-full sm:w-72">
+            <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+            <input x-ref="search" type="search" x-model.debounce.250ms="q" class="input h-9 ps-9 pe-9" placeholder="جستجوی نام یا کد کالا" aria-label="جستجو در محصولات">
+            <kbd class="kbd absolute top-1/2 end-2.5 -translate-y-1/2 max-sm:hidden" x-show="!q">/</kbd>
+          </div>
+
+          <div class="ms-auto flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-secondary btn-sm h-9" @click="openDrawer()" aria-haspopup="dialog">
+              <i class="ti ti-adjustments-horizontal text-[16px] text-muted"></i>فیلترها
+              <span x-show="chips.length" class="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-fg tabular-nums" x-text="chips.length"></span>
+            </button>
+
+            <!-- Column visibility -->
+            <div class="relative" x-data="dropdown" @click.outside="close()" @keydown.escape.stop="close(true)">
+              <button type="button" x-ref="trigger" class="btn btn-secondary btn-sm h-9" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu" :disabled="view !== 'table'">
+                <i class="ti ti-columns-3 text-[16px] text-muted"></i><span class="max-sm:hidden">ستون‌ها</span>
+              </button>
+              <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-52" role="menu" aria-label="ستون‌های قابل نمایش" @keydown="menuKeys($event)">
+                <p class="menu-label">نمایش ستون‌ها</p>
+                <template x-for="c in toggleableCols" :key="c.key">
+                  <button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="String(!hidden[c.key])" @click="hidden[c.key] = !hidden[c.key]">
+                    <input type="checkbox" class="check pointer-events-none" tabindex="-1" :checked="!hidden[c.key]">
+                    <span x-text="c.label"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            <!-- View toggle -->
+            <div class="segmented" role="radiogroup" aria-label="نحوه‌ی نمایش" @keydown="tabKeys($event)">
+              <button type="button" role="radio" class="segment h-8 px-2.5" :aria-checked="String(view === 'table')" :tabindex="view === 'table' ? 0 : -1" @click="setView('table')" aria-label="نمایش جدولی" data-tip="جدول" data-tip-pos="bottom"><i class="ti ti-list-details text-[17px]"></i></button>
+              <button type="button" role="radio" class="segment h-8 px-2.5" :aria-checked="String(view === 'grid')" :tabindex="view === 'grid' ? 0 : -1" @click="setView('grid')" aria-label="نمایش کارتی" data-tip="کارت" data-tip-pos="bottom"><i class="ti ti-layout-grid text-[17px]"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status pills -->
+        <div class="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-1 sm:px-5" role="tablist" aria-label="فیلتر وضعیت" @keydown="tabKeys($event)">
+          <template x-for="s in statuses" :key="s.id">
+            <button type="button" role="tab" class="pill" :aria-selected="String(status === s.id)" :tabindex="status === s.id ? 0 : -1" @click="status = s.id">
+              <span x-text="s.label"></span>
+              <span class="pill-count" :class="status === s.id && 'bg-canvas/20'" x-text="countStatus(s.id)"></span>
+            </button>
+          </template>
+        </div>
+
+        <!-- Active filter chips -->
+        <div x-show="chips.length" x-cloak class="flex flex-wrap items-center gap-1.5 px-4 pt-3 sm:px-5">
+          <span class="text-[12px] text-subtle">فیلترهای فعال:</span>
+          <template x-for="c in chips" :key="c.key">
+            <span class="chip"><span class="truncate" x-text="c.label"></span>
+              <button type="button" class="chip-remove" @click="clearFilter(c.key)" :aria-label="'حذف فیلتر ' + c.label"><i class="ti ti-x text-[12px]"></i></button>
+            </span>
+          </template>
+          <button type="button" class="ms-1 text-[12px] font-medium text-primary hover:underline" @click="resetFilters()">پاک کردن همه</button>
+        </div>
+
+        <!-- Bulk actions bar -->
+        <div x-show="selected.length" x-cloak x-transition.opacity.duration.150ms class="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/[.06] px-3 py-2 sm:mx-5" role="region" aria-label="عملیات گروهی">
+          <p class="text-[13px] font-medium"><span class="tabular-nums" x-text="selected.length"></span> محصول انتخاب شد</p>
+          <button type="button" class="text-[12px] font-medium text-muted hover:text-fg" @click="clearSelection()">لغو انتخاب</button>
+          <div class="ms-auto flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn btn-secondary btn-sm" @click="bulkStatus('active')"><i class="ti ti-eye text-[15px] text-muted"></i>انتشار</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="bulkStatus('archived')"><i class="ti ti-archive text-[15px] text-muted"></i>بایگانی</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="exportCSV(true)"><i class="ti ti-download text-[15px] text-muted"></i>خروجی</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" @click="bulkDelete()"><i class="ti ti-trash text-[15px]"></i>حذف</button>
+          </div>
+        </div>
+
+        <!-- ===== Table view ===== -->
+        <div x-show="view === 'table'" class="relative mt-3 overflow-x-auto" :aria-busy="String(loading)">
+          <table class="table min-w-[860px]">
+            <thead>
+              <tr>
+                <th class="w-12 !pe-0">
+                  <input type="checkbox" class="check" aria-label="انتخاب همه‌ی ردیف‌های این صفحه" :checked="allSelected" x-effect="$el.indeterminate = someSelected" @change="toggleAll()" :disabled="loading || !total">
+                </th>
+                <th :aria-sort="ariaSort('name')"><button type="button" class="th-sort" @click="sort('name')">محصول<i class="ti text-[14px]" :class="sortIcon('name')"></i></button></th>
+                <th x-show="!hidden.category">دسته‌بندی</th>
+                <th x-show="!hidden.price" :aria-sort="ariaSort('price')"><button type="button" class="th-sort" @click="sort('price')">قیمت<i class="ti text-[14px]" :class="sortIcon('price')"></i></button></th>
+                <th x-show="!hidden.stock" :aria-sort="ariaSort('stock')"><button type="button" class="th-sort" @click="sort('stock')">موجودی<i class="ti text-[14px]" :class="sortIcon('stock')"></i></button></th>
+                <th x-show="!hidden.sales" :aria-sort="ariaSort('sales')"><button type="button" class="th-sort" @click="sort('sales')">فروش<i class="ti text-[14px]" :class="sortIcon('sales')"></i></button></th>
+                <th x-show="!hidden.status">وضعیت</th>
+                <th x-show="!hidden.updated" :aria-sort="ariaSort('updated')"><button type="button" class="th-sort" @click="sort('updated')">آخرین تغییر<i class="ti text-[14px]" :class="sortIcon('updated')"></i></button></th>
+                <th class="w-12"><span class="sr-only">عملیات</span></th>
+              </tr>
+            </thead>
+
+            <!-- Skeleton rows -->
+            <tbody x-show="loading">
+              <template x-for="i in Math.min(per, 8)" :key="'sk' + i">
+                <tr>
+                  <td class="!pe-0"><div class="skeleton size-[18px]"></div></td>
+                  <td><div class="flex items-center gap-3"><div class="skeleton size-10 rounded-lg"></div><div class="space-y-2"><div class="skeleton h-3 w-40"></div><div class="skeleton h-2.5 w-20"></div></div></div></td>
+                  <td x-show="!hidden.category"><div class="skeleton h-3 w-20"></div></td>
+                  <td x-show="!hidden.price"><div class="skeleton h-3 w-24"></div></td>
+                  <td x-show="!hidden.stock"><div class="skeleton h-3 w-16"></div></td>
+                  <td x-show="!hidden.sales"><div class="skeleton h-3 w-10"></div></td>
+                  <td x-show="!hidden.status"><div class="skeleton h-5 w-16 rounded-md"></div></td>
+                  <td x-show="!hidden.updated"><div class="skeleton h-3 w-20"></div></td>
+                  <td></td>
+                </tr>
+              </template>
+            </tbody>
+
+            <tbody x-show="!loading" class="whitespace-nowrap">
+              <template x-for="p in paged" :key="p.id">
+                <tr :class="isSelected(p) && '!bg-primary/[.04]'">
+                  <td class="!pe-0"><input type="checkbox" class="check" :checked="isSelected(p)" @change="toggleRow(p)" :aria-label="'انتخاب ' + p.name"></td>
+                  <td>
+                    <div class="flex items-center gap-3">
+                      <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="catOf(p).tone"><i class="ti text-[20px]" :class="'ti-' + catOf(p).icon"></i></span>
+                      <div class="min-w-0">
+                        <a href="product-edit.html" class="block max-w-[260px] truncate font-medium hover:text-primary" x-text="p.name"></a>
+                        <p class="mt-0.5 text-[11.5px] text-subtle"><span dir="ltr" class="tabular-nums" x-text="p.sku"></span></p>
+                      </div>
+                    </div>
+                  </td>
+                  <td x-show="!hidden.category" class="text-muted" x-text="catOf(p).label"></td>
+                  <td x-show="!hidden.price">
+                    <span class="font-semibold tabular-nums" dir="ltr" x-text="fmt(p.price)"></span>
+                    <span class="text-[11.5px] text-subtle">تومان</span>
+                    <p x-show="p.compare" class="text-[11.5px] text-subtle line-through tabular-nums" x-text="fmt(p.compare)"></p>
+                  </td>
+                  <td x-show="!hidden.stock">
+                    <div class="flex items-center gap-2">
+                      <span class="size-1.5 rounded-full" :class="stockOf(p).dot"></span>
+                      <span class="tabular-nums" :class="stockOf(p).text" x-text="p.stock ? fmt(p.stock) : ''"></span>
+                      <span class="text-[12px]" :class="stockOf(p).text" x-text="p.stock ? 'عدد' : 'ناموجود'"></span>
+                    </div>
+                  </td>
+                  <td x-show="!hidden.sales" class="tabular-nums text-muted" x-text="fmt(p.sales)"></td>
+                  <td x-show="!hidden.status"><span class="badge badge-dot" :class="statusMap[p.status].cls" x-text="statusMap[p.status].label"></span></td>
+                  <td x-show="!hidden.updated" class="text-muted"><span dir="ltr" class="tabular-nums" x-text="p.updated"></span></td>
+                  <td class="!px-3 text-end">
+                    <button type="button" class="icon-btn size-8" data-row-trigger @click.stop="openMenu($event, p)" :aria-expanded="String(menu.open && menu.row?.id === p.id)" aria-haspopup="menu" :aria-label="'عملیات ' + p.name">
+                      <i class="ti ti-dots-vertical text-[17px]"></i>
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ===== Grid view ===== -->
+        <div x-show="view === 'grid'" x-cloak class="grid gap-3 px-4 pt-3 sm:grid-cols-2 sm:px-5 lg:grid-cols-3 2xl:grid-cols-4" :aria-busy="String(loading)">
+          <div class="contents" x-show="loading">
+            <template x-for="i in Math.min(per, 8)" :key="'gsk' + i">
+              <div class="rounded-xl border border-line p-3">
+                <div class="skeleton h-32 rounded-lg"></div>
+                <div class="skeleton mt-3 h-3.5 w-3/4"></div>
+                <div class="skeleton mt-2 h-3 w-1/3"></div>
+                <div class="mt-4 flex justify-between"><div class="skeleton h-4 w-24"></div><div class="skeleton h-5 w-14 rounded-md"></div></div>
+              </div>
+            </template>
+          </div>
+          <div class="contents" x-show="!loading">
+            <template x-for="p in paged" :key="'g' + p.id">
+              <article class="group relative flex flex-col rounded-xl border bg-surface p-3 transition hover:border-line-strong hover:shadow-card" :class="isSelected(p) ? 'border-primary ring-2 ring-primary/15' : 'border-line'">
+                <div class="relative grid h-32 place-items-center rounded-lg" :class="catOf(p).tone">
+                  <i class="ti text-[44px]" :class="'ti-' + catOf(p).icon"></i>
+                  <input type="checkbox" class="check absolute top-2.5 start-2.5" :checked="isSelected(p)" @change="toggleRow(p)" :aria-label="'انتخاب ' + p.name">
+                  <span class="badge badge-dot absolute top-2 end-2 bg-surface/90" :class="statusMap[p.status].text" x-text="statusMap[p.status].label"></span>
+                </div>
+                <div class="mt-3 flex items-start gap-2">
+                  <div class="min-w-0 flex-1">
+                    <a href="product-edit.html" class="line-clamp-2 min-h-[44px] text-[13.5px] font-medium leading-[22px] hover:text-primary" x-text="p.name"></a>
+                    <p class="mt-1 text-[11.5px] text-subtle"><span x-text="catOf(p).label"></span> · <span dir="ltr" class="tabular-nums" x-text="p.sku"></span></p>
+                  </div>
+                  <button type="button" class="icon-btn -me-1 size-8" data-row-trigger @click.stop="openMenu($event, p)" aria-haspopup="menu" :aria-label="'عملیات ' + p.name"><i class="ti ti-dots-vertical text-[17px]"></i></button>
+                </div>
+                <div class="mt-auto flex items-end justify-between gap-2 border-t border-line pt-3 mt-3">
+                  <p><span class="text-[15px] font-bold tabular-nums" x-text="fmt(p.price)"></span> <span class="text-[11.5px] text-subtle">تومان</span></p>
+                  <span class="badge" :class="stockOf(p).badge"><span x-show="p.stock" class="tabular-nums" x-text="fmt(p.stock)"></span><span x-text="p.stock ? 'عدد' : 'ناموجود'"></span></span>
+                </div>
+              </article>
+            </template>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div x-show="!loading && !total" x-cloak class="empty">
+          <span class="empty-icon"><i class="ti ti-package-off"></i></span>
+          <p class="empty-title">محصولی با این مشخصات پیدا نشد</p>
+          <p class="empty-text">عبارت جستجو را تغییر دهید یا بعضی از فیلترها را بردارید.</p>
+          <div class="mt-5 flex gap-2">
+            <button type="button" class="btn btn-secondary" @click="resetFilters(true)"><i class="ti ti-filter-off text-[17px] text-muted"></i>پاک کردن فیلترها</button>
+            <a href="product-edit.html" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>افزودن محصول</a>
+          </div>
+        </div>
+
+        <div class="mt-3 border-t border-line" x-show="total" data-ui="pagination" data-noun="محصول" data-sizes="10,20,50"></div>
+
+        <!-- Shared row action menu -->
+        <div x-show="menu.open" x-cloak data-row-menu x-anchor.fixed.bottom-end.offset.6="menu.el"
+             x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+             class="floating w-52" role="menu" aria-label="عملیات محصول"
+             @click.window="if (menu.open && !$event.target.closest('[data-row-menu],[data-row-trigger]')) menu.open = false"
+             @keydown.escape.window="menu.open && closeMenu()" @keydown="menuKeys($event)">
+          <p class="menu-label truncate" x-text="menu.row?.name"></p>
+          <a href="product-edit.html" class="menu-item" role="menuitem"><i class="ti ti-edit text-[17px] text-muted"></i>ویرایش محصول</a>
+          <button type="button" class="menu-item" role="menuitem" @click="duplicate(menu.row)"><i class="ti ti-copy text-[17px] text-muted"></i>ایجاد نسخه‌ی مشابه</button>
+          <button type="button" class="menu-item" role="menuitem" @click="copySku(menu.row)"><i class="ti ti-barcode text-[17px] text-muted"></i>کپی کد کالا</button>
+          <button type="button" class="menu-item" role="menuitem" @click="toggleArchive(menu.row)">
+            <i class="ti text-[17px] text-muted" :class="menu.row?.status === 'archived' ? 'ti-archive-off' : 'ti-archive'"></i>
+            <span x-text="menu.row?.status === 'archived' ? 'خروج از بایگانی' : 'بایگانی'"></span>
+          </button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="askDelete(menu.row)"><i class="ti ti-trash text-[17px]"></i>حذف محصول</button>
+        </div>
+      </section>
+
+      <!-- ===== Delete confirmation modal ===== -->
+      <div x-show="del.open" x-cloak class="overlay" @keydown.escape="del.open = false">
+        <div x-show="del.open" x-transition.opacity class="overlay-backdrop" @click="del.open = false"></div>
+        <div x-show="del.open" x-trap.noscroll.inert="del.open"
+             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal max-w-md" role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-msg">
+          <div class="flex gap-4 p-5">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-danger/10 text-danger"><i class="ti ti-trash text-[22px]"></i></span>
+            <div class="min-w-0 flex-1">
+              <h2 id="del-title" class="text-[15px] font-semibold" x-text="del.ids.length > 1 ? 'حذف ' + del.ids.length + ' محصول' : 'حذف محصول'"></h2>
+              <p id="del-msg" class="mt-1.5 text-[13px] leading-6 text-muted">
+                <template x-if="del.ids.length === 1"><span>محصول «<span class="font-medium text-fg" x-text="del.name"></span>» و همه‌ی تنوع‌های آن برای همیشه حذف می‌شود.</span></template>
+                <template x-if="del.ids.length > 1"><span>محصول‌های انتخاب‌شده و همه‌ی تنوع‌هایشان برای همیشه حذف می‌شوند.</span></template>
+                این کار برگشت‌پذیر نیست.
+              </p>
+              <label class="mt-4 flex items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" x-model="del.sure">مطمئنم و می‌خواهم حذف کنم</label>
+            </div>
+          </div>
+          <div class="modal-footer bg-canvas/50">
+            <button type="button" class="btn btn-secondary" @click="del.open = false">انصراف</button>
+            <button type="button" class="btn btn-danger" :disabled="!del.sure || del.busy" @click="confirmDelete()">
+              <i class="ti text-[17px]" :class="del.busy ? 'ti-loader-2 animate-spin' : 'ti-trash'"></i>
+              <span x-text="del.busy ? 'در حال حذف…' : 'حذف برای همیشه'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Advanced filter drawer ===== -->
+      <div x-show="drawer" x-cloak class="drawer-wrap" @keydown.escape="drawer = false">
+        <div x-show="drawer" x-transition.opacity class="overlay-backdrop" @click="drawer = false"></div>
+        <aside x-show="drawer" x-trap.noscroll.inert="drawer"
+               x-transition:enter="transition ease-out duration-250" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+               x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full"
+               class="drawer" role="dialog" aria-modal="true" aria-labelledby="fd-title">
+          <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <h2 id="fd-title" class="text-[15px] font-semibold">فیلترهای پیشرفته</h2>
+              <p class="mt-0.5 text-[12.5px] text-muted">نتایج را دقیق‌تر محدود کنید.</p>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="drawer = false" aria-label="بستن فیلترها"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+
+          <div class="flex-1 space-y-6 overflow-y-auto p-5">
+            <div>
+              <label class="label" for="fd-cats">دسته‌بندی</label>
+              <div x-data="multiselect({ options: catOptions, placeholder: 'همه‌ی دسته‌ها' })" x-model="draft.cats" data-ui="multiselect" data-id="fd-cats"></div>
+            </div>
+
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <p class="label mb-0">بازه‌ی قیمت</p>
+                <p class="text-[12px] text-muted"><span class="tabular-nums" x-text="fmt(draft.price[0])"></span> تا <span class="tabular-nums" x-text="fmt(draft.price[1])"></span> تومان</p>
+              </div>
+              <div x-data="dualRange({ min: 0, max: PRICE_MAX, step: 500000 })" x-model="draft.price" data-ui="dualrange"></div>
+              <div class="mt-2 flex justify-between text-[11.5px] text-subtle"><span class="tabular-nums">0</span><span class="tabular-nums" x-text="fmt(PRICE_MAX)"></span></div>
+            </div>
+
+            <fieldset>
+              <legend class="label">وضعیت موجودی</legend>
+              <div class="space-y-2.5">
+                <template x-for="o in stockOptions" :key="o.id">
+                  <label class="flex cursor-pointer items-center gap-2.5 text-[13px]">
+                    <input type="radio" name="fd-stock" class="radio" :value="o.id" x-model="draft.stock">
+                    <span class="flex-1" x-text="o.label"></span>
+                    <span class="text-[11.5px] tabular-nums text-subtle" x-text="countStock(o.id)"></span>
+                  </label>
+                </template>
+              </div>
+            </fieldset>
+
+            <div>
+              <label class="label" for="fd-dates">تاریخ آخرین تغییر</label>
+              <div x-data="datePicker({ range: true, placeholder: 'از تاریخ تا تاریخ' })" x-model="draft.dates" data-ui="datepicker" data-id="fd-dates"></div>
+              <p class="help">بازه‌ی تاریخ شمسی را با دو کلیک انتخاب کنید.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 border-t border-line px-5 py-3.5">
+            <button type="button" class="btn btn-ghost" @click="draft = blankFilters()">بازنشانی</button>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-secondary" @click="drawer = false">انصراف</button>
+              <button type="button" class="btn btn-primary" @click="applyDrawer()"><i class="ti ti-check text-[17px]"></i>اعمال فیلترها</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Demo data ---------- */
+    const PRICE_MAX = 45000000;
+    const CATS = [
+      { value: 'console', label: 'کنسول بازی', icon: 'device-gamepad-2', tone: 'bg-primary/10 text-primary', prefix: 'CN' },
+      { value: 'accessory', label: 'لوازم جانبی', icon: 'headphones', tone: 'bg-info/10 text-info', prefix: 'AC' },
+      { value: 'game', label: 'بازی‌ها', icon: 'disc', tone: 'bg-success/10 text-success', prefix: 'GM' },
+      { value: 'giftcard', label: 'گیفت کارت', icon: 'gift-card', tone: 'bg-warning/10 text-warning', prefix: 'GC' },
+      { value: 'vr', label: 'واقعیت مجازی', icon: 'cardboards', tone: 'bg-danger/10 text-danger', prefix: 'VR' },
+    ];
+    const RAW = [
+      ['console', 'کنسول نوا X دو ترابایت', 38900000, 42500000],
+      ['console', 'کنسول نوا X اسلیم یک ترابایت', 31400000],
+      ['console', 'کنسول دستی پیکسل گو', 21800000],
+      ['console', 'کنسول نوا لایت سفید', 27600000, 29900000],
+      ['console', 'کنسول آرکید رترو مینی', 6450000],
+      ['console', 'کنسول استریم باکس', 12900000],
+      ['accessory', 'دسته‌ی بازی بی‌سیم سفید', 4850000],
+      ['accessory', 'دسته‌ی بازی بی‌سیم مشکی', 4850000, 5300000],
+      ['accessory', 'هدست بی‌سیم مدل H7', 6950000],
+      ['accessory', 'هدست گیمینگ باسیم H3', 2380000],
+      ['accessory', 'پایه‌ی شارژ دوگانه‌ی دسته', 1290000],
+      ['accessory', 'کیف حمل کنسول دستی', 890000],
+      ['accessory', 'فرمان مسابقه‌ای RX-900', 18700000],
+      ['accessory', 'کیبورد مکانیکی گیمینگ K2', 5640000],
+      ['accessory', 'ماوس گیمینگ M5', 2150000],
+      ['accessory', 'محافظ صفحه‌ی پیکسل گو', 420000],
+      ['accessory', 'هارد اکسترنال دو ترابایت مخصوص کنسول', 7900000],
+      ['game', 'بازی «سایه‌های کویر»', 3450000],
+      ['game', 'بازی «فوتبال 26»', 3980000, 4400000],
+      ['game', 'بازی «شهر بی‌پایان»', 2890000],
+      ['game', 'بازی «نبرد ستارگان: افق»', 4250000],
+      ['game', 'بازی «رالی کوهستان»', 2490000],
+      ['game', 'بازی «افسانه‌ی سیمرغ»', 3750000],
+      ['game', 'بازی «ماجراجویان کوچک»', 1850000],
+      ['game', 'بازی «کارآگاه شب»', 2650000],
+      ['giftcard', 'گیفت کارت 25 دلاری فروشگاه نوا', 3150000],
+      ['giftcard', 'گیفت کارت 50 دلاری فروشگاه نوا', 6200000],
+      ['giftcard', 'گیفت کارت 100 دلاری فروشگاه نوا', 12300000],
+      ['giftcard', 'اشتراک سه‌ماهه‌ی نوا پلاس', 2750000],
+      ['giftcard', 'اشتراک یک‌ساله‌ی نوا پلاس', 8900000, 9800000],
+      ['vr', 'هدست واقعیت مجازی ویژن', 24600000],
+      ['vr', 'کنترلر حرکتی ویژن', 3900000],
+      ['vr', 'بند سر نرم برای هدست ویژن', 1150000],
+      ['accessory', 'کابل شارژ بافته‌شده سه‌متری', 380000],
+      ['game', 'بازی «جزیره‌ی گمشده»', 3100000],
+      ['console', 'کنسول نوا X نسخه‌ی ویژه', 44800000],
+    ];
+    const PRODUCTS = (() => {
+      const rnd = seeded(2024);
+      const statuses = ['active', 'active', 'active', 'active', 'draft', 'archived'];
+      return RAW.map(([cat, name, price, compare], i) => {
+        const c = CATS.find((x) => x.value === cat);
+        const r = rnd();
+        const stock = r < 0.12 ? 0 : r < 0.3 ? 1 + Math.floor(rnd() * 5) : 6 + Math.floor(rnd() * 140);
+        return {
+          id: 'p' + (1001 + i),
+          sku: c.prefix + '-' + (1001 + i) + '-' + ['BLK', 'WHT', 'STD', 'PRO'][i % 4],
+          name, cat, price, compare: compare || 0, stock,
+          sales: Math.floor(rnd() * 900),
+          status: statuses[Math.floor(rnd() * statuses.length)],
+          updated: Jalali.addDays('1405/09/11', -Math.floor(rnd() * 60)),
+        };
+      });
+    })();
+
+    /* ---------- Page component ---------- */
+    function productsPage() {
+      const blankFilters = () => ({ cats: [], price: [0, PRICE_MAX], stock: 'all', dates: { start: '', end: '' } });
+      return Arman.compose(
+        Arman.table({ rows: PRODUCTS.map((p) => ({ ...p })), searchKeys: ['name', 'sku'], sortKey: 'updated', sortDir: 'desc', per: 10 }),
+        {
+          TONES, PRICE_MAX,
+          view: store.get('products-view') || (window.innerWidth < 640 ? 'grid' : 'table'),
+          loading: true,
+          status: 'all',
+          filters: blankFilters(),
+          draft: blankFilters(),
+          blankFilters,
+          drawer: false,
+          hidden: { sales: false },
+          menu: { open: false, row: null, el: null },
+          del: { open: false, ids: [], name: '', sure: false, busy: false },
+          catOptions: CATS.map((c) => ({ value: c.value, label: c.label, count: PRODUCTS.filter((p) => p.cat === c.value).length })),
+          statuses: [
+            { id: 'all', label: 'همه' },
+            { id: 'active', label: 'منتشرشده' },
+            { id: 'draft', label: 'پیش‌نویس' },
+            { id: 'archived', label: 'بایگانی‌شده' },
+          ],
+          statusMap: {
+            active: { label: 'منتشرشده', cls: 'badge-success', text: 'text-success' },
+            draft: { label: 'پیش‌نویس', cls: 'badge-muted', text: 'text-muted' },
+            archived: { label: 'بایگانی‌شده', cls: 'badge-warning', text: 'text-warning' },
+          },
+          stockOptions: [
+            { id: 'all', label: 'همه' },
+            { id: 'in', label: 'موجود' },
+            { id: 'low', label: 'رو به اتمام (کمتر از 6 عدد)' },
+            { id: 'out', label: 'ناموجود' },
+          ],
+          toggleableCols: [
+            { key: 'category', label: 'دسته‌بندی' },
+            { key: 'price', label: 'قیمت' },
+            { key: 'stock', label: 'موجودی' },
+            { key: 'sales', label: 'فروش' },
+            { key: 'status', label: 'وضعیت' },
+            { key: 'updated', label: 'آخرین تغییر' },
+          ],
+
+          init() {
+            this.tableInit();
+            this.reload(700);
+            ['status', 'filters', 'q'].forEach((k) => this.$watch(k, () => { this.page = 1; this.reload(); }));
+            this.$watch('page', () => { this.menu.open = false; });
+          },
+
+          /* loading simulation */
+          _t: null,
+          reload(ms = 420) {
+            this.loading = true;
+            clearTimeout(this._t);
+            this._t = setTimeout(() => { this.loading = false; }, ms);
+          },
+
+          /* filtering */
+          stockState(p) { return p.stock === 0 ? 'out' : p.stock < 6 ? 'low' : 'in'; },
+          match(p) {
+            const f = this.filters;
+            if (this.status !== 'all' && p.status !== this.status) return false;
+            if (f.cats.length && !f.cats.includes(p.cat)) return false;
+            if (p.price < f.price[0] || p.price > f.price[1]) return false;
+            if (f.stock !== 'all' && this.stockState(p) !== f.stock) return false;
+            if (f.dates.start && p.updated < f.dates.start) return false;
+            if (f.dates.end && p.updated > f.dates.end) return false;
+            return true;
+          },
+          countStatus(id) { return id === 'all' ? this.rows.length : this.rows.filter((r) => r.status === id).length; },
+          countStock(id) { return id === 'all' ? this.rows.length : this.rows.filter((r) => this.stockState(r) === id).length; },
+          get chips() {
+            const f = this.filters, out = [];
+            if (f.cats.length) out.push({ key: 'cats', label: 'دسته: ' + f.cats.map((v) => CATS.find((c) => c.value === v).label).join('، ') });
+            if (f.price[0] > 0 || f.price[1] < PRICE_MAX) out.push({ key: 'price', label: 'قیمت: ' + fmt(f.price[0]) + ' تا ' + fmt(f.price[1]) });
+            if (f.stock !== 'all') out.push({ key: 'stock', label: 'موجودی: ' + this.stockOptions.find((o) => o.id === f.stock).label.replace(/ \(.*\)/, '') });
+            if (f.dates.start) out.push({ key: 'dates', label: 'تاریخ: ' + Jalali.label(f.dates.start, false) + ' تا ' + (f.dates.end ? Jalali.label(f.dates.end) : '…') });
+            return out;
+          },
+          clearFilter(key) { this.filters = { ...this.filters, [key]: blankFilters()[key] }; },
+          resetFilters(all) { this.filters = blankFilters(); if (all) { this.q = ''; this.status = 'all'; } },
+          openDrawer() { this.draft = JSON.parse(JSON.stringify(this.filters)); this.drawer = true; },
+          applyDrawer() { this.filters = JSON.parse(JSON.stringify(this.draft)); this.drawer = false; },
+
+          /* sorting */
+          sortValue(r, k) { return r[k]; },
+
+          /* presentation */
+          catOf(p) { return CATS.find((c) => c.value === p.cat); },
+          stockOf(p) {
+            const s = this.stockState(p);
+            return s === 'out' ? { dot: 'bg-danger', text: 'text-danger', badge: 'badge-danger' }
+              : s === 'low' ? { dot: 'bg-warning', text: 'text-warning', badge: 'badge-warning' }
+              : { dot: 'bg-success', text: 'text-fg', badge: 'badge-muted' };
+          },
+          get stats() {
+            const r = this.rows;
+            return [
+              { label: 'کل محصولات', value: r.length, icon: 'package', tone: 'primary' },
+              { label: 'منتشرشده', value: r.filter((p) => p.status === 'active').length, icon: 'circle-check', tone: 'success' },
+              { label: 'رو به اتمام', value: r.filter((p) => this.stockState(p) === 'low').length, icon: 'alert-triangle', tone: 'warning' },
+              { label: 'ناموجود', value: r.filter((p) => p.stock === 0).length, icon: 'package-off', tone: 'danger' },
+            ];
+          },
+          setView(v) { this.view = v; store.set('products-view', v); this.menu.open = false; this.reload(300); },
+          slashFocus(e) {
+            if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
+              e.preventDefault(); this.$refs.search.focus();
+            }
+          },
+
+          /* row menu + actions */
+          openMenu(e, row) {
+            if (this.menu.open && this.menu.row && this.menu.row.id === row.id) { this.menu.open = false; return; }
+            this.menu = { open: true, row, el: e.currentTarget };
+          },
+          closeMenu() { this.menu.open = false; this.menu.el && this.menu.el.focus(); },
+          duplicate(row) {
+            this.menu.open = false;
+            const copy = { ...row, id: 'p' + Date.now(), sku: row.sku + '-C', name: row.name + ' (نسخه‌ی دوم)', status: 'draft', sales: 0, updated: Jalali.todayStr() };
+            this.rows = [copy, ...this.rows];
+            notify('success', 'نسخه‌ی مشابه ساخته شد', 'نسخه‌ی جدید به‌صورت پیش‌نویس ذخیره شد.');
+          },
+          copySku(row) { this.menu.open = false; this.$copy(row.sku, 'کد کالا ' + row.sku + ' کپی شد.'); },
+          toggleArchive(row) {
+            this.menu.open = false;
+            row.status = row.status === 'archived' ? 'draft' : 'archived';
+            notify('info', row.status === 'archived' ? 'محصول بایگانی شد' : 'محصول از بایگانی خارج شد', '«' + row.name + '»');
+          },
+          askDelete(row) {
+            this.menu.open = false;
+            this.del = { open: true, ids: [row.id], name: row.name, sure: false, busy: false };
+          },
+          bulkDelete() { this.del = { open: true, ids: [...this.selected], name: '', sure: false, busy: false }; },
+          async confirmDelete() {
+            this.del.busy = true;
+            await sleep(700);
+            const n = this.del.ids.length;
+            this.rows = this.rows.filter((r) => !this.del.ids.includes(r.id));
+            this.selected = this.selected.filter((id) => !this.del.ids.includes(id));
+            this.del.open = false;
+            notify('success', 'حذف انجام شد', n > 1 ? n + ' محصول حذف شد.' : 'محصول از فهرست حذف شد.');
+          },
+          bulkStatus(s) {
+            const n = this.selected.length;
+            this.rows.forEach((r) => { if (this.selected.includes(r.id)) r.status = s; });
+            this.clearSelection();
+            notify('success', s === 'active' ? 'محصولات منتشر شدند' : 'محصولات بایگانی شدند', n + ' محصول به‌روزرسانی شد.');
+          },
+          exportCSV(onlySelected) {
+            const list = onlySelected ? this.rows.filter((r) => this.selected.includes(r.id)) : this.sorted;
+            const head = ['کد کالا', 'نام محصول', 'دسته‌بندی', 'قیمت (تومان)', 'موجودی', 'فروش', 'وضعیت', 'آخرین تغییر'];
+            Arman.downloadCSV('products-' + Jalali.todayStr().replace(/\//g, '-') + '.csv',
+              [head, ...list.map((p) => [p.sku, p.name, this.catOf(p).label, p.price, p.stock, p.sales, this.statusMap[p.status].label, p.updated])]);
+            notify('success', 'خروجی آماده شد', list.length + ' محصول در فایل CSV ذخیره شد.');
+          },
+        }
+      );
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>کتابخانه‌ی رسانه · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="media">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="mediaPage()"
+          @dragenter.window.prevent="onDragEnter($event)" @dragover.window.prevent @dragleave.window="onDragLeave($event)" @drop.window.prevent="onDrop($event)">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">کتابخانه‌ی رسانه</h1>
+          <p class="page-sub">تصاویر محصولات، بنرها، ویدیوها و اسناد فروشگاه را یک‌جا مدیریت کنید.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="openFolderModal()"><i class="ti ti-folder-plus text-[17px] text-muted"></i>پوشه‌ی جدید</button>
+          <button type="button" class="btn btn-primary" @click="$refs.file.click()"><i class="ti ti-upload text-[17px]"></i>بارگذاری فایل</button>
+          <input type="file" x-ref="file" multiple class="sr-only" tabindex="-1" aria-label="انتخاب فایل برای بارگذاری" @change="addFiles($event.target.files); $event.target.value = ''">
+        </div>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+
+        <!-- ============ Folder tree + storage ============ -->
+        <aside class="space-y-4" aria-label="پوشه‌ها">
+          <nav class="card p-2.5" aria-label="درخت پوشه‌ها">
+            <div class="flex items-center justify-between px-2 pt-1 pb-2">
+              <p class="section-title">پوشه‌ها</p>
+              <button type="button" class="icon-btn size-7 lg:hidden" @click="treeOpen = !treeOpen" :aria-expanded="String(treeOpen)" aria-label="نمایش پوشه‌ها"><i class="ti ti-chevron-down text-[16px] transition" :class="treeOpen && 'rotate-180'"></i></button>
+            </div>
+            <ul class="space-y-0.5" x-show="treeOpen || isDesktop" x-collapse>
+              <template x-for="f in folders" :key="f.id">
+                <li>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" class="grid size-7 shrink-0 place-items-center rounded text-subtle hover:bg-fg/5" :class="!f.children?.length && 'invisible'" @click="expanded[f.id] = !expanded[f.id]" :aria-expanded="String(!!expanded[f.id])" :aria-label="(expanded[f.id] ? 'بستن ' : 'باز کردن ') + f.name">
+                      <i class="ti ti-chevron-left text-[14px] transition-transform" :class="expanded[f.id] && '-rotate-90'"></i>
+                    </button>
+                    <button type="button" class="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] transition" :class="folder === f.id ? 'bg-primary/10 font-medium text-primary' : 'text-fg hover:bg-fg/5'" :aria-current="folder === f.id ? 'true' : null" @click="selectFolder(f.id)">
+                      <i class="ti text-[17px]" :class="'ti-' + (f.icon || (folder === f.id ? 'folder-open' : 'folder'))"></i>
+                      <span class="flex-1 truncate text-start" x-text="f.name"></span>
+                      <span class="text-[11px] tabular-nums text-subtle" x-text="countIn(f.id)"></span>
+                    </button>
+                  </div>
+                  <ul x-show="expanded[f.id]" x-collapse class="ms-5 space-y-0.5 border-s border-line ps-1.5">
+                    <template x-for="c in f.children || []" :key="c.id">
+                      <li>
+                        <div class="flex items-center gap-0.5">
+                          <button type="button" class="grid size-7 shrink-0 place-items-center rounded text-subtle hover:bg-fg/5" :class="!c.children?.length && 'invisible'" @click="expanded[c.id] = !expanded[c.id]" :aria-expanded="String(!!expanded[c.id])" :aria-label="(expanded[c.id] ? 'بستن ' : 'باز کردن ') + c.name">
+                            <i class="ti ti-chevron-left text-[14px] transition-transform" :class="expanded[c.id] && '-rotate-90'"></i>
+                          </button>
+                          <button type="button" class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[12.5px] transition" :class="folder === c.id ? 'bg-primary/10 font-medium text-primary' : 'text-fg hover:bg-fg/5'" :aria-current="folder === c.id ? 'true' : null" @click="selectFolder(c.id)">
+                            <i class="ti text-[16px]" :class="folder === c.id ? 'ti-folder-open' : 'ti-folder'"></i>
+                            <span class="flex-1 truncate text-start" x-text="c.name"></span>
+                            <span class="text-[11px] tabular-nums text-subtle" x-text="countIn(c.id)"></span>
+                          </button>
+                        </div>
+                        <ul x-show="expanded[c.id]" x-collapse class="ms-5 space-y-0.5 border-s border-line ps-1.5">
+                          <template x-for="g in c.children || []" :key="g.id">
+                            <li>
+                              <button type="button" class="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-[12.5px] transition" :class="folder === g.id ? 'bg-primary/10 font-medium text-primary' : 'text-fg hover:bg-fg/5'" :aria-current="folder === g.id ? 'true' : null" @click="selectFolder(g.id)">
+                                <i class="ti text-[16px]" :class="folder === g.id ? 'ti-folder-open' : 'ti-folder'"></i>
+                                <span class="flex-1 truncate text-start" x-text="g.name"></span>
+                                <span class="text-[11px] tabular-nums text-subtle" x-text="countIn(g.id)"></span>
+                              </button>
+                            </li>
+                          </template>
+                        </ul>
+                      </li>
+                    </template>
+                  </ul>
+                </li>
+              </template>
+            </ul>
+          </nav>
+
+          <!-- Storage usage -->
+          <section class="card p-4" aria-labelledby="st-title">
+            <div class="flex items-center justify-between">
+              <p id="st-title" class="section-title">فضای ذخیره‌سازی</p>
+              <span class="text-[12px] tabular-nums text-muted" dir="ltr" x-text="fmtSize(usedBytes) + ' / 25 GB'"></span>
+            </div>
+            <div class="mt-3 flex h-2 overflow-hidden rounded-full bg-line" role="progressbar" :aria-valuenow="Math.round(usedPct)" aria-valuemin="0" aria-valuemax="100" aria-label="فضای مصرف‌شده">
+              <template x-for="t in storageByType" :key="t.id">
+                <div class="h-full transition-all duration-500" :style="{ width: t.pct + '%', background: t.color }"></div>
+              </template>
+            </div>
+            <ul class="mt-3 space-y-2 text-[12.5px]">
+              <template x-for="t in storageByType" :key="t.id">
+                <li class="flex items-center gap-2">
+                  <span class="size-2.5 rounded-[3px]" :style="{ background: t.color }"></span>
+                  <span class="flex-1 text-muted" x-text="t.label"></span>
+                  <span class="tabular-nums" dir="ltr" x-text="fmtSize(t.bytes)"></span>
+                </li>
+              </template>
+            </ul>
+            <p class="mt-3 border-t border-line pt-3 text-[11.5px] text-subtle"><span dir="ltr" class="tabular-nums" x-text="(100 - usedPct).toFixed(1) + '%'"></span> از فضای شما خالی است.</p>
+          </section>
+        </aside>
+
+        <!-- ============ Content ============ -->
+        <section class="min-w-0 space-y-4" aria-label="فایل‌ها">
+
+          <!-- Drop zone -->
+          <div class="dropzone py-6" :class="dragging && 'is-over'" @click="$refs.file.click()" @keydown.enter.prevent="$refs.file.click()" @keydown.space.prevent="$refs.file.click()" role="button" tabindex="0" aria-label="فایل‌ها را اینجا رها کنید یا برای انتخاب کلیک کنید">
+            <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><i class="ti ti-cloud-upload text-[24px]"></i></span>
+            <p class="mt-3 text-[13.5px] font-medium"><span x-text="dragging ? 'فایل‌ها را رها کنید' : 'فایل‌ها را بکشید و اینجا رها کنید'"></span> <span x-show="!dragging" class="text-muted">یا <span class="link">از رایانه انتخاب کنید</span></span></p>
+            <p class="mt-1 text-[12px] text-subtle">تصویر، ویدیو و PDF تا حداکثر <span class="tabular-nums">20</span> مگابایت برای هر فایل · مقصد: <span class="font-medium text-muted" x-text="folderName(uploadTarget)"></span></p>
+          </div>
+
+          <!-- Upload queue -->
+          <div x-show="queue.length" x-cloak class="card">
+            <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <p class="text-[13px] font-semibold">
+                <span x-show="uploadingCount">در حال بارگذاری <span class="tabular-nums" x-text="uploadingCount"></span> فایل</span>
+                <span x-show="!uploadingCount">بارگذاری‌ها کامل شد</span>
+              </p>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="!uploadingCount" @click="queue = []">پاک کردن فهرست</button>
+            </div>
+            <ul class="max-h-64 divide-y divide-line overflow-y-auto">
+              <template x-for="u in queue" :key="u.id">
+                <li class="flex items-center gap-3 px-4 py-2.5">
+                  <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-fg/5 text-muted">
+                    <template x-if="u.preview"><img :src="u.preview" alt="" class="size-full object-cover"></template>
+                    <template x-if="!u.preview"><i class="ti text-[18px]" :class="'ti-' + typeIcon(u.type)"></i></template>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-3 text-[12.5px]">
+                      <span class="truncate font-medium"><bdi x-text="u.name"></bdi></span>
+                      <span class="shrink-0 tabular-nums text-subtle" :class="u.status === 'error' && 'text-danger'">
+                        <span x-show="u.status === 'uploading'" dir="ltr" x-text="Math.round(u.progress) + '%'"></span>
+                        <span x-show="u.status === 'done'" class="text-success"><i class="ti ti-circle-check align-[-2px]"></i> انجام شد</span>
+                        <span x-show="u.status === 'error'" x-text="u.error"></span>
+                        <span x-show="u.status === 'cancelled'">لغو شد</span>
+                      </span>
+                    </div>
+                    <div class="progress mt-1.5" role="progressbar" :aria-valuenow="Math.round(u.progress)" aria-valuemin="0" aria-valuemax="100" :aria-label="'پیشرفت بارگذاری ' + u.name">
+                      <div class="progress-bar" :class="{ 'bg-success': u.status === 'done', 'bg-danger': u.status === 'error', 'bg-subtle': u.status === 'cancelled' }" :style="{ width: (u.status === 'error' ? 100 : u.progress) + '%' }"></div>
+                    </div>
+                  </div>
+                  <button type="button" x-show="u.status === 'uploading'" class="icon-btn size-7" @click="cancelUpload(u)" :aria-label="'لغو بارگذاری ' + u.name"><i class="ti ti-x text-[15px]"></i></button>
+                </li>
+              </template>
+            </ul>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="card">
+            <div class="flex flex-wrap items-center gap-2 p-3">
+              <div class="relative min-w-0 flex-1 basis-56">
+                <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+                <input type="search" x-model.debounce.150ms="q" class="input h-9 ps-9" placeholder="جستجوی نام فایل" aria-label="جستجوی فایل">
+              </div>
+              <div class="segmented" role="radiogroup" aria-label="نوع فایل" @keydown="tabKeys($event)">
+                <template x-for="t in types" :key="t.id">
+                  <button type="button" role="radio" class="segment h-7 px-2.5" :aria-checked="String(type === t.id)" :tabindex="type === t.id ? 0 : -1" @click="type = t.id" x-text="t.label"></button>
+                </template>
+              </div>
+              <select class="input select h-9 w-auto" x-model="sortBy" aria-label="مرتب‌سازی">
+                <option value="date">جدیدترین</option>
+                <option value="name">نام فایل</option>
+                <option value="size">بیشترین حجم</option>
+              </select>
+              <div class="segmented" role="group" aria-label="نحوه‌ی نمایش">
+                <button type="button" class="segment h-7 w-8 px-0" :aria-pressed="String(view === 'grid')" @click="setView('grid')" aria-label="نمایش شبکه‌ای"><i class="ti ti-layout-grid text-[16px]"></i></button>
+                <button type="button" class="segment h-7 w-8 px-0" :aria-pressed="String(view === 'list')" @click="setView('list')" aria-label="نمایش فهرستی"><i class="ti ti-list text-[16px]"></i></button>
+              </div>
+            </div>
+
+            <!-- Selection bar -->
+            <div class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-2.5 text-[12.5px]" :class="selected.length && 'bg-primary/[.05]'">
+              <label class="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" class="check" :checked="allSelected" :indeterminate="someSelected" @change="toggleAll()" aria-label="انتخاب همه‌ی فایل‌های این نما">
+                <span x-show="!selected.length" class="text-muted"><span class="tabular-nums" x-text="visible.length"></span> فایل در «<span x-text="folderName(folder)"></span>»</span>
+                <span x-show="selected.length" class="font-medium"><span class="tabular-nums" x-text="selected.length"></span> فایل انتخاب شده</span>
+              </label>
+              <div x-show="selected.length" x-cloak class="ms-auto flex flex-wrap items-center gap-1.5">
+                <button type="button" class="btn btn-secondary btn-sm" @click="downloadSelected()"><i class="ti ti-download text-[15px]"></i>دانلود</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="moveSelected()"><i class="ti ti-folder-share text-[15px]"></i>انتقال</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" @click="deleteFiles(selected)"><i class="ti ti-trash text-[15px]"></i>حذف</button>
+                <button type="button" class="btn btn-ghost btn-sm" @click="selected = []">لغو انتخاب</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Loading -->
+          <div x-show="loading" class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="در حال بارگذاری">
+            <template x-for="i in 8" :key="i">
+              <div class="card overflow-hidden"><div class="skeleton aspect-[4/3] rounded-none"></div><div class="space-y-2 p-3"><div class="skeleton h-3.5 w-3/4"></div><div class="skeleton h-3 w-1/2"></div></div></div>
+            </template>
+          </div>
+
+          <!-- Empty -->
+          <div x-show="!loading && !visible.length" x-cloak class="card">
+            <div class="empty">
+              <span class="empty-icon"><i class="ti" :class="q || type !== 'all' ? 'ti-file-search' : 'ti-folder-open'"></i></span>
+              <p class="empty-title" x-text="q || type !== 'all' ? 'فایلی با این مشخصات پیدا نشد' : 'این پوشه خالی است'"></p>
+              <p class="empty-text" x-text="q || type !== 'all' ? 'عبارت جستجو یا نوع فایل را تغییر دهید.' : 'فایل‌های جدید را بکشید و اینجا رها کنید یا از دکمه‌ی بارگذاری استفاده کنید.'"></p>
+              <div class="mt-4 flex gap-2">
+                <button type="button" x-show="q || type !== 'all'" class="btn btn-secondary btn-sm" @click="q = ''; type = 'all'">پاک کردن فیلترها</button>
+                <button type="button" class="btn btn-primary btn-sm" @click="$refs.file.click()"><i class="ti ti-upload text-[15px]"></i>بارگذاری فایل</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grid view -->
+          <ul x-show="!loading && visible.length && view === 'grid'" class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="فایل‌ها">
+            <template x-for="f in visible" :key="f.id">
+              <li class="group card relative overflow-hidden transition hover:border-line-strong" :class="isSelected(f) && 'ring-2 ring-primary border-primary'">
+                <button type="button" class="block w-full text-start outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" @click="openPreview(f)" :aria-label="'پیش‌نمایش ' + f.name">
+                  <div class="relative aspect-[4/3] overflow-hidden" :style="thumbStyle(f)">
+                    <template x-if="f.url && f.type === 'image' && f.local"><img :src="f.url" :alt="f.alt || f.name" class="size-full object-cover"></template>
+                    <template x-if="!(f.url && f.type === 'image' && f.local)">
+                      <div class="grid size-full place-items-center"><i class="ti text-[38px] opacity-70" :class="'ti-' + f.icon" :style="{ color: 'var(--chart-' + f.tone + ')' }"></i></div>
+                    </template>
+                    <span x-show="f.type === 'video'" class="absolute bottom-2 end-2 rounded bg-black/60 px-1.5 text-[11px] font-medium tabular-nums text-white" x-text="f.duration"></span>
+                    <span class="absolute top-2 end-2 rounded bg-black/55 px-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-white" dir="ltr" x-text="f.ext"></span>
+                  </div>
+                  <div class="p-3">
+                    <p class="truncate text-[12.5px] font-medium"><bdi x-text="f.name"></bdi></p>
+                    <p class="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-subtle">
+                      <span class="tabular-nums" dir="ltr" x-text="fmtSize(f.size)"></span>
+                      <span x-show="f.w">·</span>
+                      <span x-show="f.w" class="tabular-nums" dir="ltr" x-text="f.w + '×' + f.h"></span>
+                    </p>
+                  </div>
+                </button>
+                <label class="absolute top-2 start-2 grid size-7 cursor-pointer place-items-center rounded-md bg-surface/90 shadow-card transition" :class="isSelected(f) || selected.length ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'">
+                  <input type="checkbox" class="check" :checked="isSelected(f)" @change="toggleSel(f)" :aria-label="'انتخاب ' + f.name">
+                </label>
+              </li>
+            </template>
+          </ul>
+
+          <!-- List view -->
+          <div x-show="!loading && visible.length && view === 'list'" x-cloak class="card overflow-x-auto">
+            <table class="table min-w-[680px]">
+              <thead>
+                <tr>
+                  <th scope="col" class="w-10"><span class="sr-only">انتخاب</span></th>
+                  <th scope="col">نام فایل</th>
+                  <th scope="col">پوشه</th>
+                  <th scope="col">حجم</th>
+                  <th scope="col">ابعاد</th>
+                  <th scope="col">تاریخ بارگذاری</th>
+                  <th scope="col" class="w-12"><span class="sr-only">عملیات</span></th>
+                </tr>
+              </thead>
+              <tbody class="whitespace-nowrap">
+                <template x-for="f in visible" :key="f.id">
+                  <tr :class="isSelected(f) && 'bg-primary/[.04]'">
+                    <td><input type="checkbox" class="check" :checked="isSelected(f)" @change="toggleSel(f)" :aria-label="'انتخاب ' + f.name"></td>
+                    <td>
+                      <button type="button" class="flex max-w-72 items-center gap-3 text-start hover:text-primary" @click="openPreview(f)">
+                        <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg" :style="thumbStyle(f)">
+                          <template x-if="f.local && f.type === 'image'"><img :src="f.url" alt="" class="size-full object-cover"></template>
+                          <template x-if="!(f.local && f.type === 'image')"><i class="ti text-[18px]" :class="'ti-' + f.icon" :style="{ color: 'var(--chart-' + f.tone + ')' }"></i></template>
+                        </span>
+                        <span class="truncate font-medium"><bdi x-text="f.name"></bdi></span>
+                      </button>
+                    </td>
+                    <td class="text-muted" x-text="folderName(f.folder)"></td>
+                    <td class="tabular-nums"><span dir="ltr" x-text="fmtSize(f.size)"></span></td>
+                    <td class="tabular-nums text-muted"><span dir="ltr" x-text="f.w ? f.w + '×' + f.h : '-'"></span></td>
+                    <td class="tabular-nums text-muted"><span dir="ltr" x-text="f.date"></span></td>
+                    <td class="text-end">
+                      <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape="close(true)">
+                        <button type="button" x-ref="trigger" class="icon-btn size-8" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu" :aria-label="'عملیات ' + f.name"><i class="ti ti-dots-vertical text-[17px]"></i></button>
+                        <div x-ref="panel" x-show="open" x-cloak x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-44" role="menu" @keydown="menuKeys($event)" @click="close()">
+                          <button type="button" class="menu-item" role="menuitem" @click="openPreview(f)"><i class="ti ti-eye text-[17px] text-muted"></i>پیش‌نمایش</button>
+                          <button type="button" class="menu-item" role="menuitem" @click="$copy(f.publicUrl, 'نشانی فایل کپی شد.')"><i class="ti ti-link text-[17px] text-muted"></i>کپی نشانی</button>
+                          <button type="button" class="menu-item" role="menuitem" @click="openRename(f)"><i class="ti ti-pencil text-[17px] text-muted"></i>تغییر نام</button>
+                          <div class="menu-sep"></div>
+                          <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="deleteFiles([f.id])"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Drag overlay -->
+      <div x-show="dragging" x-cloak x-transition.opacity class="pointer-events-none fixed inset-0 z-[65] grid place-items-center bg-primary/10 backdrop-blur-[1px]">
+        <div class="rounded-xl border-2 border-dashed border-primary bg-elevated px-8 py-6 text-center shadow-pop">
+          <i class="ti ti-cloud-upload text-[34px] text-primary"></i>
+          <p class="mt-2 text-[14px] font-semibold">فایل‌ها را رها کنید تا بارگذاری شوند</p>
+        </div>
+      </div>
+
+      <!-- ============ Preview drawer ============ -->
+      <div x-show="preview" x-cloak class="drawer-wrap" @keydown.escape="closePreview()">
+        <div x-show="preview" x-transition.opacity class="overlay-backdrop" @click="closePreview()"></div>
+        <aside x-show="preview" x-trap.noscroll.inert="preview" class="drawer max-w-md" role="dialog" aria-modal="true" aria-labelledby="pv-title"
+               x-transition:enter="transition ease-out duration-200" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+               x-transition:leave="transition ease-in duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full">
+          <template x-if="preview">
+            <div class="flex h-full flex-col">
+              <div class="modal-header">
+                <div class="min-w-0">
+                  <h2 id="pv-title" class="modal-title truncate"><bdi x-text="preview.name"></bdi></h2>
+                  <p class="mt-0.5 text-[12px] text-muted" x-text="typeLabel(preview.type) + ' · ' + folderName(preview.folder)"></p>
+                </div>
+                <button type="button" class="icon-btn size-8" @click="closePreview()" aria-label="بستن پیش‌نمایش"><i class="ti ti-x text-[18px]"></i></button>
+              </div>
+              <div class="flex-1 space-y-5 overflow-y-auto p-5">
+                <div class="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-xl border border-line" :style="thumbStyle(preview)">
+                  <template x-if="preview.local && preview.type === 'image'"><img :src="preview.url" :alt="preview.alt || preview.name" class="size-full object-contain"></template>
+                  <template x-if="!(preview.local && preview.type === 'image')"><i class="ti text-[64px] opacity-75" :class="'ti-' + preview.icon" :style="{ color: 'var(--chart-' + preview.tone + ')' }"></i></template>
+                  <span x-show="preview.type === 'video'" class="absolute grid size-14 place-items-center rounded-full bg-black/55 text-white"><i class="ti ti-player-play-filled text-[24px]"></i></span>
+                </div>
+
+                <div>
+                  <label class="label" for="pv-url">نشانی فایل</label>
+                  <div class="flex gap-2">
+                    <input id="pv-url" class="input field-ltr h-9 text-[12.5px]" :value="preview.publicUrl" readonly>
+                    <button type="button" class="btn btn-secondary h-9 shrink-0" @click="copyUrl()">
+                      <i class="ti text-[16px]" :class="copied ? 'ti-check text-success' : 'ti-copy'"></i><span x-text="copied ? 'کپی شد' : 'کپی'"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div x-show="preview.type === 'image'">
+                  <label class="label" for="pv-alt">متن جایگزین (Alt)</label>
+                  <input id="pv-alt" class="input" x-model="altDraft" placeholder="توضیح کوتاه تصویر برای موتورهای جستجو و صفحه‌خوان‌ها">
+                  <p class="help">متن جایگزین به دسترس‌پذیری و سئوی تصویرها کمک می‌کند.</p>
+                </div>
+
+                <dl class="dl rounded-lg border border-line px-4">
+                  <div><dt>نوع فایل</dt><dd><span dir="ltr" class="uppercase" x-text="preview.ext"></span></dd></div>
+                  <div><dt>حجم</dt><dd><span dir="ltr" class="tabular-nums" x-text="fmtSize(preview.size)"></span></dd></div>
+                  <div x-show="preview.w"><dt>ابعاد</dt><dd><span dir="ltr" class="tabular-nums" x-text="preview.w + ' × ' + preview.h + ' px'"></span></dd></div>
+                  <div x-show="preview.duration"><dt>مدت</dt><dd><span dir="ltr" class="tabular-nums" x-text="preview.duration"></span></dd></div>
+                  <div><dt>تاریخ بارگذاری</dt><dd><span dir="ltr" class="tabular-nums" x-text="preview.date"></span></dd></div>
+                  <div><dt>بارگذاری توسط</dt><dd x-text="preview.by"></dd></div>
+                  <div><dt>استفاده‌شده در</dt><dd x-text="preview.usedIn || 'هنوز استفاده نشده'"></dd></div>
+                </dl>
+              </div>
+              <div class="modal-footer justify-between">
+                <button type="button" class="btn btn-danger-soft" @click="deleteFiles([preview.id])"><i class="ti ti-trash text-[16px]"></i>حذف</button>
+                <div class="flex gap-2">
+                  <button type="button" class="btn btn-secondary" @click="openRename(preview)"><i class="ti ti-pencil text-[16px]"></i>تغییر نام</button>
+                  <button type="button" class="btn btn-primary" @click="saveAlt()"><i class="ti ti-device-floppy text-[16px]"></i>ذخیره</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </aside>
+      </div>
+
+      <!-- ============ Rename modal ============ -->
+      <div x-show="rename.open" x-cloak class="overlay z-[70]" @keydown.escape.stop="rename.open = false">
+        <div x-show="rename.open" x-transition.opacity class="overlay-backdrop" @click="rename.open = false"></div>
+        <form x-show="rename.open" x-trap.noscroll.inert="rename.open" @submit.prevent="doRename()"
+              x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+              class="modal max-w-md" role="dialog" aria-modal="true" aria-labelledby="rn-title">
+          <div class="modal-header">
+            <h2 id="rn-title" class="modal-title">تغییر نام فایل</h2>
+            <button type="button" class="icon-btn size-8" @click="rename.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+          <div class="modal-body">
+            <label class="label" for="rn-name">نام جدید</label>
+            <div class="flex items-stretch overflow-hidden rounded-lg" dir="ltr">
+              <input id="rn-name" x-ref="rnInput" class="input field-ltr rounded-e-none" :class="rename.error && 'is-invalid'" x-model="rename.name" @input="rename.error = ''" autocomplete="off" aria-describedby="rn-help">
+              <span class="grid shrink-0 place-items-center rounded-e-lg border border-s-0 border-line bg-canvas px-3 text-[12.5px] text-muted" x-text="'.' + rename.ext"></span>
+            </div>
+            <p id="rn-help" x-show="!rename.error" class="help">فقط حروف انگلیسی، عدد، خط تیره و زیرخط مجاز است.</p>
+            <p x-show="rename.error" x-cloak class="help-error" role="alert"><i class="ti ti-alert-circle"></i><span x-text="rename.error"></span></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="rename.open = false">انصراف</button>
+            <button type="submit" class="btn btn-primary">ذخیره‌ی نام</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- ============ New folder modal ============ -->
+      <div x-show="folderModal.open" x-cloak class="overlay z-[70]" @keydown.escape.stop="folderModal.open = false">
+        <div x-show="folderModal.open" x-transition.opacity class="overlay-backdrop" @click="folderModal.open = false"></div>
+        <form x-show="folderModal.open" x-trap.noscroll.inert="folderModal.open" @submit.prevent="createFolder()"
+              x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+              class="modal max-w-md" role="dialog" aria-modal="true" aria-labelledby="nf-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="nf-title" class="modal-title">پوشه‌ی جدید</h2>
+              <p class="mt-0.5 text-[12.5px] text-muted">در «<span x-text="folderName(folderModal.parent)"></span>» ساخته می‌شود.</p>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="folderModal.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+          <div class="modal-body">
+            <label class="label" for="nf-name">نام پوشه</label>
+            <input id="nf-name" class="input" :class="folderModal.error && 'is-invalid'" x-model="folderModal.name" @input="folderModal.error = ''" placeholder="مثلاً بنرهای نوروز">
+            <p x-show="folderModal.error" x-cloak class="help-error" role="alert"><i class="ti ti-alert-circle"></i><span x-text="folderModal.error"></span></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="folderModal.open = false">انصراف</button>
+            <button type="submit" class="btn btn-primary"><i class="ti ti-folder-plus text-[16px]"></i>ساخت پوشه</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Demo data ---------- */
+    const MEDIA_FOLDERS = [
+      { id: 'all', name: 'همه‌ی فایل‌ها', icon: 'folders' },
+      { id: 'products', name: 'محصولات', children: [
+        { id: 'consoles', name: 'کنسول‌ها' },
+        { id: 'accessories', name: 'لوازم جانبی' },
+        { id: 'games', name: 'بازی‌ها', children: [
+          { id: 'covers', name: 'کاور بازی‌ها' },
+          { id: 'screens', name: 'تصاویر داخل بازی' },
+        ]},
+      ]},
+      { id: 'banners', name: 'بنرها و کمپین‌ها', children: [
+        { id: 'yalda', name: 'کمپین شب یلدا' },
+        { id: 'slider', name: 'اسلایدر صفحه‌ی اصلی' },
+      ]},
+      { id: 'videos', name: 'ویدیوها' },
+      { id: 'docs', name: 'اسناد و فاکتورها' },
+      { id: 'empty', name: 'بایگانی' },
+    ];
+
+    const MB = 1024 * 1024;
+    const MEDIA_FILES = [
+      ['ps5-slim-front', 'jpg', 'image', 2.4, 'consoles', 2400, 1800, '1405/09/11', 'device-gamepad-2', 1, 'صفحه‌ی کنسول پلی‌استیشن 5 اسلیم'],
+      ['ps5-slim-side', 'jpg', 'image', 1.9, 'consoles', 2400, 1800, '1405/09/11', 'device-gamepad-2', 1, 'صفحه‌ی کنسول پلی‌استیشن 5 اسلیم'],
+      ['xbox-series-x', 'png', 'image', 3.1, 'consoles', 2000, 2000, '1405/09/09', 'device-gamepad-2', 2, 'صفحه‌ی ایکس‌باکس سری X'],
+      ['switch-oled-white', 'webp', 'image', 0.8, 'consoles', 1600, 1200, '1405/09/02', 'device-nintendo', 4, 'صفحه‌ی نینتندو سوییچ OLED'],
+      ['controller-white', 'jpg', 'image', 1.2, 'accessories', 1800, 1800, '1405/09/10', 'device-gamepad', 2, 'صفحه‌ی دسته‌ی بازی بی‌سیم'],
+      ['headset-h7', 'png', 'image', 1.6, 'accessories', 1600, 1600, '1405/09/07', 'headphones', 3, 'صفحه‌ی هدست بی‌سیم H7'],
+      ['charging-dock', 'jpg', 'image', 0.9, 'accessories', 1400, 1050, '1405/08/28', 'battery-charging', 2, ''],
+      ['racing-wheel-pro', 'jpg', 'image', 2.2, 'accessories', 2000, 1500, '1405/08/21', 'steering-wheel', 5, 'صفحه‌ی فرمان بازی'],
+      ['legend-mountain-cover', 'jpg', 'image', 1.1, 'covers', 1200, 1600, '1405/09/05', 'mountain', 3, 'صفحه‌ی بازی افسانه‌ی کوهستان'],
+      ['football-1405-cover', 'jpg', 'image', 1.3, 'covers', 1200, 1600, '1405/09/01', 'ball-football', 2, 'صفحه‌ی بازی فوتبال فصل 1405'],
+      ['night-road-cover', 'png', 'image', 1.7, 'covers', 1200, 1600, '1405/08/25', 'car', 4, ''],
+      ['night-road-gameplay-01', 'jpg', 'image', 2.8, 'screens', 1920, 1080, '1405/08/25', 'photo', 1, ''],
+      ['shadows-gameplay-02', 'jpg', 'image', 3.4, 'screens', 1920, 1080, '1405/08/19', 'photo', 5, ''],
+      ['yalda-hero-desktop', 'jpg', 'image', 4.2, 'yalda', 2880, 960, '1405/09/10', 'moon-stars', 4, 'صفحه‌ی اصلی، کمپین یلدا'],
+      ['yalda-hero-mobile', 'jpg', 'image', 1.8, 'yalda', 1080, 1350, '1405/09/10', 'moon-stars', 4, 'صفحه‌ی اصلی، کمپین یلدا'],
+      ['yalda-gift-card-promo', 'png', 'image', 2.1, 'yalda', 1200, 1200, '1405/09/08', 'gift-card', 3, ''],
+      ['slider-new-arrivals', 'webp', 'image', 1.4, 'slider', 2400, 800, '1405/08/30', 'sparkles', 1, 'اسلایدر صفحه‌ی اصلی'],
+      ['slider-free-shipping', 'webp', 'image', 1.2, 'slider', 2400, 800, '1405/08/14', 'truck-delivery', 2, 'اسلایدر صفحه‌ی اصلی'],
+      ['ps5-unboxing', 'mp4', 'video', 86.5, 'videos', 1920, 1080, '1405/09/04', 'movie', 1, 'صفحه‌ی کنسول پلی‌استیشن 5', '04:12'],
+      ['headset-review', 'mp4', 'video', 54.2, 'videos', 1920, 1080, '1405/08/27', 'movie', 3, '', '02:48'],
+      ['store-tour-1405', 'mov', 'video', 142.8, 'videos', 3840, 2160, '1405/08/12', 'movie', 2, '', '06:35'],
+      ['price-list-azar-1405', 'pdf', 'doc', 0.6, 'docs', 0, 0, '1405/09/01', 'file-type-pdf', 4, ''],
+      ['warranty-terms', 'pdf', 'doc', 0.3, 'docs', 0, 0, '1405/07/20', 'file-type-pdf', 4, 'صفحه‌ی شرایط گارانتی'],
+      ['supplier-invoice-0912', 'pdf', 'doc', 0.4, 'docs', 0, 0, '1405/09/10', 'file-invoice', 4, ''],
+    ];
+    const UPLOADERS = ['علی رضایی', 'نگار احمدی', 'پویا شریفی'];
+
+    function buildFiles() {
+      return MEDIA_FILES.map((r, i) => ({
+        id: 'm' + (i + 1), name: r[0] + '.' + r[1], base: r[0], ext: r[1], type: r[2], size: Math.round(r[3] * MB),
+        folder: r[4], w: r[5], h: r[6], date: r[7], icon: r[8], tone: r[9], usedIn: r[10], duration: r[11] || '',
+        by: UPLOADERS[i % 3], alt: '', local: false, url: '',
+        publicUrl: 'https://cdn.example.com/media/' + r[4] + '/' + r[0] + '.' + r[1],
+      }));
+    }
+
+    /* ---------- Page component ---------- */
+    function mediaPage() {
+      const mq = window.matchMedia('(min-width: 1024px)');
+      return {
+        folders: MEDIA_FOLDERS,
+        files: buildFiles(),
+        expanded: { products: true, games: true, banners: true },
+        folder: 'all',
+        q: '', type: 'all', sortBy: 'date',
+        view: store.get('media-view') || 'grid',
+        selected: [],
+        loading: true,
+        dragging: false, _dragDepth: 0,
+        queue: [],
+        preview: null, altDraft: '', copied: false,
+        rename: { open: false, id: null, name: '', ext: '', error: '' },
+        folderModal: { open: false, parent: 'all', name: '', error: '' },
+        treeOpen: false,
+        isDesktop: mq.matches,
+        types: [
+          { id: 'all', label: 'همه' },
+          { id: 'image', label: 'تصویر' },
+          { id: 'video', label: 'ویدیو' },
+          { id: 'doc', label: 'سند' },
+        ],
+
+        init() {
+          mq.addEventListener('change', (e) => { this.isDesktop = e.matches; });
+          setTimeout(() => { this.loading = false; }, 600);
+          this.$watch('folder', () => { this.selected = []; });
+        },
+
+        /* folders */
+        flatFolders() {
+          const out = [];
+          const walk = (list, parent) => list.forEach((f) => { out.push({ ...f, parent }); if (f.children) walk(f.children, f.id); });
+          walk(this.folders, null);
+          return out;
+        },
+        findFolder(id) { return this.flatFolders().find((f) => f.id === id); },
+        folderName(id) { const f = this.findFolder(id); return f ? f.name : ''; },
+        descendants(id) {
+          if (id === 'all') return null;
+          const f = this.findFolder(id), ids = [id];
+          const walk = (list) => (list || []).forEach((c) => { ids.push(c.id); walk(c.children); });
+          if (f) walk(f.children);
+          return ids;
+        },
+        countIn(id) { const ids = this.descendants(id); return ids ? this.files.filter((x) => ids.includes(x.folder)).length : this.files.length; },
+        selectFolder(id) {
+          if (this.folder === id) return;
+          this.folder = id;
+          this.loading = true;
+          setTimeout(() => { this.loading = false; }, 350);
+          if (!this.isDesktop) this.treeOpen = false;
+        },
+        get uploadTarget() { return this.folder === 'all' ? 'products' : this.folder; },
+
+        /* listing */
+        get visible() {
+          const ids = this.descendants(this.folder), q = norm(this.q.trim());
+          const list = this.files.filter((f) => (!ids || ids.includes(f.folder)) && (this.type === 'all' || f.type === this.type) && (!q || norm(f.name).includes(q)));
+          const by = { date: (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id), name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[this.sortBy];
+          return list.sort(by);
+        },
+        setView(v) { this.view = v; store.set('media-view', v); },
+        thumbStyle(f) {
+          const t = f.tone, u = (t % 5) + 1;
+          return { background: `linear-gradient(135deg, color-mix(in oklab, var(--chart-${t}) 22%, var(--surface)), color-mix(in oklab, var(--chart-${u}) 14%, var(--surface)))` };
+        },
+        typeIcon(t) { return { image: 'photo', video: 'movie', doc: 'file-text' }[t] || 'file'; },
+        typeLabel(t) { return { image: 'تصویر', video: 'ویدیو', doc: 'سند' }[t] || 'فایل'; },
+        fmtSize(b) {
+          if (b >= 1024 * MB) return (b / 1024 / MB).toFixed(1) + ' GB';
+          if (b >= MB) return (b / MB).toFixed(1) + ' MB';
+          return Math.max(1, Math.round(b / 1024)) + ' KB';
+        },
+
+        /* storage (demo: library files plus other site data) */
+        get storageByType() {
+          const base = { image: 6.2 * 1024 * MB, video: 9.5 * 1024 * MB, doc: 1.1 * 1024 * MB, other: 1.3 * 1024 * MB };
+          this.files.forEach((f) => { base[f.type] += f.size; });
+          const total = 25 * 1024 * MB;
+          const colors = { image: 'var(--chart-1)', video: 'var(--chart-2)', doc: 'var(--chart-3)', other: 'var(--chart-5)' };
+          const labels = { image: 'تصویرها', video: 'ویدیوها', doc: 'اسناد', other: 'سایر' };
+          return Object.keys(base).map((k) => ({ id: k, label: labels[k], bytes: base[k], color: colors[k], pct: (base[k] / total) * 100 }));
+        },
+        get usedBytes() { return this.storageByType.reduce((a, t) => a + t.bytes, 0); },
+        get usedPct() { return (this.usedBytes / (25 * 1024 * MB)) * 100; },
+
+        /* selection */
+        isSelected(f) { return this.selected.includes(f.id); },
+        toggleSel(f) { this.selected = this.isSelected(f) ? this.selected.filter((x) => x !== f.id) : [...this.selected, f.id]; },
+        get allSelected() { return this.visible.length > 0 && this.visible.every((f) => this.selected.includes(f.id)); },
+        get someSelected() { return !this.allSelected && this.visible.some((f) => this.selected.includes(f.id)); },
+        toggleAll() { this.selected = this.allSelected ? [] : this.visible.map((f) => f.id); },
+        downloadSelected() { notify('info', 'آماده‌سازی فایل فشرده', this.selected.length + ' فایل در قالب یک فایل ZIP آماده می‌شود.'); },
+        moveSelected() { notify('info', 'انتقال فایل‌ها', 'برای انتقال، فایل‌ها را روی پوشه‌ی مقصد بکشید.'); },
+
+        /* upload */
+        onDragEnter(e) { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; this._dragDepth++; this.dragging = true; },
+        onDragLeave() { this._dragDepth = Math.max(0, this._dragDepth - 1); if (!this._dragDepth) this.dragging = false; },
+        onDrop(e) { this._dragDepth = 0; this.dragging = false; if (e.dataTransfer?.files?.length) this.addFiles(e.dataTransfer.files); },
+        addFiles(list) {
+          const folder = this.uploadTarget;
+          [...list].forEach((file) => {
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const type = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : (file.type === 'application/pdf' || ext === 'pdf') ? 'doc' : null;
+            const u = { id: uid(), name: file.name, size: file.size, type: type || 'doc', progress: 0, status: 'uploading', error: '', preview: type === 'image' ? URL.createObjectURL(file) : '' };
+            this.queue.unshift(u);
+            const item = this.queue[0];
+            if (!type) { item.status = 'error'; item.error = 'نوع فایل پشتیبانی نمی‌شود'; return; }
+            if (file.size > 20 * MB) { item.status = 'error'; item.error = 'حجم بیشتر از 20 مگابایت'; return; }
+            const tick = () => {
+              if (item.status !== 'uploading') return;
+              item.progress = Math.min(100, item.progress + 8 + Math.random() * 22);
+              if (item.progress < 100) { item._t = setTimeout(tick, 180 + Math.random() * 200); return; }
+              item.status = 'done';
+              this.finishUpload(file, item, folder, ext, type);
+            };
+            item._t = setTimeout(tick, 150);
+          });
+        },
+        finishUpload(file, item, folder, ext, type) {
+          const base = file.name.replace(/\.[^.]+$/, '');
+          const rec = {
+            id: 'u' + uid(), name: file.name, base, ext, type, size: file.size, folder, w: 0, h: 0,
+            date: Jalali.todayStr(), icon: this.typeIcon(type), tone: 1, usedIn: '', duration: '', by: 'علی رضایی', alt: '',
+            local: type === 'image', url: item.preview, publicUrl: 'https://cdn.example.com/media/' + folder + '/' + file.name,
+          };
+          if (type === 'image') {
+            const img = new Image();
+            img.onload = () => { const r = this.files.find((x) => x.id === rec.id); if (r) { r.w = img.naturalWidth; r.h = img.naturalHeight; } };
+            img.src = item.preview;
+          }
+          this.files.unshift(rec);
+          if (!this.uploadingCount) notify('success', 'بارگذاری کامل شد', 'فایل‌ها به «' + this.folderName(folder) + '» اضافه شدند.');
+        },
+        cancelUpload(u) { clearTimeout(u._t); u.status = 'cancelled'; },
+        get uploadingCount() { return this.queue.filter((u) => u.status === 'uploading').length; },
+
+        /* preview */
+        openPreview(f) { this.preview = f; this.altDraft = f.alt; this.copied = false; },
+        closePreview() { this.preview = null; },
+        async copyUrl() {
+          if (await Arman.copy(this.preview.publicUrl, 'نشانی فایل کپی شد.')) {
+            this.copied = true; setTimeout(() => { this.copied = false; }, 1800);
+          }
+        },
+        saveAlt() {
+          this.preview.alt = this.altDraft.trim();
+          notify('success', 'تغییرات ذخیره شد', 'اطلاعات فایل به‌روز شد.');
+        },
+
+        /* rename */
+        openRename(f) {
+          this.rename = { open: true, id: f.id, name: f.base, ext: f.ext, error: '' };
+          this.$nextTick(() => { this.$refs.rnInput.focus(); this.$refs.rnInput.select(); });
+        },
+        doRename() {
+          const n = this.rename.name.trim();
+          if (!n) { this.rename.error = 'نام فایل را وارد کنید.'; return; }
+          if (!/^[A-Za-z0-9_-]+$/.test(n)) { this.rename.error = 'نام فقط می‌تواند شامل حروف انگلیسی، عدد، خط تیره و زیرخط باشد.'; return; }
+          const f = this.files.find((x) => x.id === this.rename.id);
+          if (this.files.some((x) => x.id !== f.id && x.folder === f.folder && x.name === n + '.' + f.ext)) { this.rename.error = 'فایلی با این نام در همین پوشه وجود دارد.'; return; }
+          f.base = n; f.name = n + '.' + f.ext;
+          f.publicUrl = 'https://cdn.example.com/media/' + f.folder + '/' + f.name;
+          this.rename.open = false;
+          notify('success', 'نام فایل تغییر کرد', 'نام جدید ذخیره شد.');
+        },
+
+        /* delete */
+        async deleteFiles(ids) {
+          const n = ids.length;
+          const one = n === 1 ? this.files.find((x) => x.id === ids[0]) : null;
+          const ok = await Arman.confirm({
+            title: n === 1 ? 'حذف فایل' : 'حذف ' + n + ' فایل',
+            message: (one ? 'فایل «' + one.name + '»' : n + ' فایل انتخاب‌شده') + ' برای همیشه حذف می‌شود و نشانی آن در صفحه‌های فروشگاه دیگر کار نمی‌کند.',
+            confirmText: 'حذف', icon: 'trash',
+          });
+          if (!ok) return;
+          this.files = this.files.filter((x) => !ids.includes(x.id));
+          this.selected = this.selected.filter((x) => !ids.includes(x));
+          if (this.preview && ids.includes(this.preview.id)) this.preview = null;
+          notify('success', 'حذف انجام شد', n === 1 ? 'فایل حذف شد.' : n + ' فایل حذف شد.');
+        },
+
+        /* folders */
+        openFolderModal() { this.folderModal = { open: true, parent: this.folder, name: '', error: '' }; },
+        createFolder() {
+          const name = this.folderModal.name.trim();
+          if (!name) { this.folderModal.error = 'نام پوشه را وارد کنید.'; return; }
+          const parentId = this.folderModal.parent;
+          const flat = this.flatFolders();
+          if (flat.some((f) => f.name === name)) { this.folderModal.error = 'پوشه‌ای با این نام وجود دارد.'; return; }
+          const node = { id: 'f' + uid(), name };
+          const depth = (id) => { let d = 0, f = flat.find((x) => x.id === id); while (f && f.parent) { d++; f = flat.find((x) => x.id === f.parent); } return d; };
+          let target = parentId === 'all' ? null : flat.find((f) => f.id === parentId);
+          if (target && depth(target.id) >= 2) target = flat.find((f) => f.id === target.parent);
+          const findReal = (list, id) => { for (const f of list) { if (f.id === id) return f; const r = findReal(f.children || [], id); if (r) return r; } return null; };
+          if (target) {
+            const real = findReal(this.folders, target.id);
+            real.children = [...(real.children || []), node];
+            this.expanded[real.id] = true;
+          } else {
+            this.folders.push(node);
+          }
+          this.folderModal.open = false;
+          this.selectFolder(node.id);
+          notify('success', 'پوشه ساخته شد', 'پوشه‌ی «' + name + '» آماده‌ی بارگذاری فایل است.');
+        },
+      };
+    }
+  </script>
+</body>
+</html>

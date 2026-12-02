@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ویرایش محصول · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <style>
+    /* Quill 2 list markers and header picker in RTL (page-specific) */
+    .ql-editor li[data-list] { padding-left: 0; padding-right: 1.5em; }
+    .ql-editor li > .ql-ui:before { margin-left: .3em; margin-right: -1.5em; text-align: left; }
+    .ql-snow .ql-picker.ql-header { width: 96px; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label::before,
+    .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: "متن عادی"; font-family: Vazirmatn, sans-serif; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,
+    .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: "تیتر اصلی"; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,
+    .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: "تیتر فرعی"; }
+  </style>
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/sort@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="product-edit" data-crumb="هدست بی‌سیم مدل H7">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page pb-28" x-data="productEdit()" @keydown.window.ctrl.s.prevent="save()" @keydown.window.meta.s.prevent="save()">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div class="min-w-0">
+          <a href="products.html" class="mb-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted hover:text-fg"><i class="ti ti-arrow-right text-[15px]"></i>بازگشت به محصولات</a>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="page-title">ویرایش محصول</h1>
+            <span class="badge badge-dot" :class="statusMeta.cls" x-text="statusMeta.label"></span>
+          </div>
+          <p class="page-sub">«<span x-text="form.name || 'بدون نام'"></span>» · آخرین ذخیره: <span x-text="savedAt"></span></p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-ghost text-danger hover:bg-danger/10 hover:text-danger" @click="remove()"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+          <button type="button" class="btn btn-secondary" @click="notify('info', 'پیش‌نمایش', 'پیش‌نمایش محصول در فروشگاه در زبانه‌ی جدید باز می‌شود.')"><i class="ti ti-external-link text-[17px] text-muted"></i>پیش‌نمایش</button>
+          <button type="button" class="btn btn-primary" :disabled="saving" @click="save()">
+            <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>
+            <span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی محصول'"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Error summary -->
+      <div x-show="showSummary && errorList.length" x-cloak x-transition.opacity class="alert alert-danger" role="alert" tabindex="-1" x-ref="summary">
+        <i class="ti ti-alert-circle text-[20px] text-danger"></i>
+        <div class="flex-1">
+          <p class="alert-title text-danger">محصول ذخیره نشد. <span class="tabular-nums" x-text="errorList.length"></span> مورد را اصلاح کنید:</p>
+          <ul class="mt-1.5 list-disc space-y-1 ps-5 text-muted">
+            <template x-for="e in errorList" :key="e.field">
+              <li><button type="button" class="text-start hover:text-fg hover:underline" @click="goTo(e.field)" x-text="e.msg"></button></li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid gap-6 lg:grid-cols-12">
+        <!-- ===== Main tabbed form ===== -->
+        <section class="card min-w-0 lg:col-span-8" aria-label="اطلاعات محصول">
+          <div class="tabs px-5 pt-4" role="tablist" aria-label="بخش‌های فرم محصول" @keydown="tabKeys($event)">
+            <template x-for="t in tabs" :key="t.id">
+              <button type="button" role="tab" class="tab flex items-center gap-1.5" :id="'tab-' + t.id" :aria-controls="'panel-' + t.id" :aria-selected="String(tab === t.id)" :tabindex="tab === t.id ? 0 : -1" @click="tab = t.id">
+                <i class="ti text-[16px]" :class="'ti-' + t.icon"></i><span x-text="t.label"></span>
+                <span x-show="tabErrors(t.id)" class="grid size-4 place-items-center rounded-full bg-danger text-[10px] font-bold text-white tabular-nums dark:text-canvas" x-text="tabErrors(t.id)"></span>
+              </button>
+            </template>
+          </div>
+
+          <!-- General -->
+          <div x-show="tab === 'general'" id="panel-general" role="tabpanel" aria-labelledby="tab-general" class="space-y-5 p-5">
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="label label-required" for="f-name">نام محصول</label>
+                <span class="mb-1.5 text-[11.5px] tabular-nums text-subtle" x-text="form.name.length + ' / 80'"></span>
+              </div>
+              <input id="f-name" class="input" maxlength="80" x-model="form.name" @blur="touch('name')" :class="err('name') && 'is-invalid'" :aria-invalid="String(!!err('name'))" aria-describedby="f-name-err" placeholder="مثلاً هدست بی‌سیم مدل H7">
+              <p id="f-name-err" x-show="err('name')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('name')"></span></p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="label" for="f-short">توضیح کوتاه</label>
+                <span class="mb-1.5 text-[11.5px] tabular-nums" :class="form.short.length > 160 ? 'text-danger' : 'text-subtle'" x-text="form.short.length + ' / 160'"></span>
+              </div>
+              <textarea id="f-short" class="textarea min-h-20" rows="2" x-model="form.short" @blur="touch('short')" :class="err('short') && 'is-invalid'" placeholder="یک یا دو جمله که در فهرست محصولات نمایش داده می‌شود"></textarea>
+              <p x-show="err('short')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('short')"></span></p>
+            </div>
+
+            <div>
+              <p class="label" id="desc-label">توضیحات کامل</p>
+              <div x-ref="editor" aria-labelledby="desc-label"></div>
+              <p class="help">از سرتیتر، فهرست و پیوند برای خواناتر شدن توضیحات استفاده کنید.</p>
+            </div>
+          </div>
+
+          <!-- Pricing & stock -->
+          <div x-show="tab === 'pricing'" x-cloak id="panel-pricing" role="tabpanel" aria-labelledby="tab-pricing" class="space-y-6 p-5">
+            <div class="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label class="label label-required" for="f-price">قیمت فروش</label>
+                <div x-data="money()" x-model="form.price" x-effect="invalid = !!err('price')" data-ui="money" data-id="f-price" @focusout="touch('price')"></div>
+                <p x-show="err('price')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('price')"></span></p>
+              </div>
+              <div>
+                <label class="label" for="f-compare">قیمت قبل از تخفیف</label>
+                <div x-data="money()" x-model="form.compare" x-effect="invalid = !!err('compare')" data-ui="money" data-id="f-compare" @focusout="touch('compare')"></div>
+                <p x-show="err('compare')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('compare')"></span></p>
+                <p x-show="!err('compare') && discountPct" class="help-success"><i class="ti ti-discount text-[14px]"></i><span><span dir="ltr" class="tabular-nums" x-text="discountPct + '%'"></span> تخفیف نمایش داده می‌شود</span></p>
+              </div>
+              <div>
+                <label class="label" for="f-cost">قیمت تمام‌شده</label>
+                <div x-data="money()" x-model="form.cost" data-ui="money" data-id="f-cost"></div>
+                <p class="help">سود هر فروش: <span class="font-medium tabular-nums" :class="margin >= 0 ? 'text-success' : 'text-danger'" x-text="fmt(form.price - form.cost)"></span> تومان (<span dir="ltr" class="tabular-nums" x-text="margin + '%'"></span>)</p>
+              </div>
+            </div>
+
+            <!-- Sale schedule -->
+            <div class="rounded-lg border border-line">
+              <div class="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <p class="text-[13px] font-medium">فروش ویژه‌ی زمان‌دار</p>
+                  <p class="mt-0.5 text-[11.5px] text-muted">قیمت ویژه فقط در بازه‌ی انتخاب‌شده اعمال می‌شود.</p>
+                </div>
+                <button type="button" role="switch" class="switch" :class="form.sale.enabled && 'is-on'" :aria-checked="String(form.sale.enabled)" aria-label="فروش ویژه‌ی زمان‌دار" @click="form.sale.enabled = !form.sale.enabled"><span class="switch-knob"></span></button>
+              </div>
+              <div x-show="form.sale.enabled" x-collapse>
+                <div class="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
+                  <div>
+                    <label class="label label-required" for="f-sale-price">قیمت ویژه</label>
+                    <div x-data="money()" x-model="form.sale.price" x-effect="invalid = !!err('salePrice')" data-ui="money" data-id="f-sale-price" @focusout="touch('salePrice')"></div>
+                    <p x-show="err('salePrice')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('salePrice')"></span></p>
+                  </div>
+                  <div>
+                    <label class="label label-required" for="f-sale-dates">شروع و پایان فروش ویژه</label>
+                    <div x-data="datePicker({ range: true, min: '1405/09/11', placeholder: 'بازه‌ی فروش ویژه' })" x-model="form.sale.dates" x-effect="invalid = !!err('saleDates')" data-ui="datepicker" data-id="f-sale-dates" @click="touch('saleDates')"></div>
+                    <p x-show="err('saleDates')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('saleDates')"></span></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label label-required" for="f-sku">کد کالا (SKU)</label>
+                <input id="f-sku" dir="ltr" class="input field-ltr uppercase" x-model="form.sku" @blur="touch('sku')" :class="err('sku') && 'is-invalid'" :aria-invalid="String(!!err('sku'))" placeholder="AC-1009-H7">
+                <p x-show="err('sku')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('sku')"></span></p>
+                <p x-show="!err('sku')" class="help">فقط حروف انگلیسی، عدد و خط تیره.</p>
+              </div>
+              <div>
+                <label class="label" for="f-barcode">بارکد</label>
+                <div class="relative">
+                  <i class="ti ti-barcode pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[17px] text-subtle"></i>
+                  <input id="f-barcode" dir="ltr" inputmode="numeric" class="input field-ltr pe-10" x-model="form.barcode" placeholder="6260000000000">
+                </div>
+              </div>
+              <div>
+                <label class="label" for="f-stock">موجودی انبار</label>
+                <div class="relative">
+                  <input id="f-stock" type="number" min="0" dir="ltr" class="input field-ltr no-spin pe-12" x-model.number="form.stock" :disabled="!form.track" @blur="touch('stock')" :class="err('stock') && 'is-invalid'">
+                  <span class="input-affix start-3">عدد</span>
+                </div>
+                <p x-show="err('stock')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('stock')"></span></p>
+              </div>
+              <div>
+                <label class="label" for="f-low">هشدار کمبود موجودی</label>
+                <div class="relative">
+                  <input id="f-low" type="number" min="0" dir="ltr" class="input field-ltr no-spin pe-12" x-model.number="form.lowStock" :disabled="!form.track">
+                  <span class="input-affix start-3">عدد</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <label class="flex cursor-pointer items-center justify-between gap-4">
+                <span><span class="block text-[13px] font-medium">پیگیری موجودی</span><span class="block text-[11.5px] text-muted">با هر فروش از موجودی کم می‌شود.</span></span>
+                <button type="button" role="switch" class="switch" :class="form.track && 'is-on'" :aria-checked="String(form.track)" aria-label="پیگیری موجودی" @click="form.track = !form.track"><span class="switch-knob"></span></button>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" x-model="form.backorder" :disabled="!form.track">پذیرش سفارش پس از اتمام موجودی</label>
+            </div>
+          </div>
+
+          <!-- Images -->
+          <div x-show="tab === 'images'" x-cloak id="panel-images" role="tabpanel" aria-labelledby="tab-images" class="space-y-4 p-5">
+            <div class="dropzone" :class="{ 'is-over': over, '!border-danger': err('images') }"
+                 @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="over = false; addFiles($event.dataTransfer.files)">
+              <span class="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary"><i class="ti ti-cloud-upload text-[24px]"></i></span>
+              <p class="mt-3 text-[13.5px] font-medium">تصاویر را اینجا رها کنید یا <button type="button" class="link" @click="$refs.file.click()">انتخاب کنید</button></p>
+              <p class="mt-1 text-[12px] text-subtle">قالب <span dir="ltr">JPG</span>، <span dir="ltr">PNG</span> یا <span dir="ltr">WEBP</span> · حداکثر <span class="tabular-nums">5</span> مگابایت · حداکثر <span class="tabular-nums">8</span> تصویر</p>
+              <input x-ref="file" id="f-images" type="file" accept="image/*" multiple class="sr-only" @change="addFiles($event.target.files); $event.target.value = ''" aria-label="انتخاب تصویر">
+            </div>
+            <p x-show="err('images')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('images')"></span></p>
+
+            <div x-show="form.images.length" class="flex items-center justify-between text-[12.5px] text-muted">
+              <p><span class="tabular-nums" x-text="form.images.length"></span> تصویر · برای تغییر ترتیب، تصویرها را بکشید. اولین تصویر، تصویر اصلی است.</p>
+            </div>
+            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" x-sort="moveImage($item, $position)" x-sort:config="{ animation: 150 }" aria-label="تصاویر محصول">
+              <template x-for="(img, i) in form.images" :key="img.id">
+                <li x-sort:item="img.id" class="group relative aspect-square cursor-grab overflow-hidden rounded-xl border border-line bg-canvas active:cursor-grabbing" :data-img="img.id">
+                  <template x-if="img.url"><img :src="img.url" :alt="img.name" class="size-full object-cover"></template>
+                  <template x-if="!img.url">
+                    <div class="grid size-full place-items-center text-white" :style="{ background: 'linear-gradient(135deg, var(--chart-' + img.c1 + '), var(--chart-' + img.c2 + '))' }"><i class="ti text-[44px] opacity-90" :class="'ti-' + img.icon"></i></div>
+                  </template>
+                  <div x-show="img.uploading" class="absolute inset-0 grid place-items-center bg-surface/70"><span class="spinner text-primary"></span></div>
+                  <span x-show="i === 0" class="badge absolute top-2 start-2 bg-surface/90 text-fg shadow-card"><i class="ti ti-star-filled text-[12px] text-warning"></i>تصویر اصلی</span>
+                  <span class="absolute bottom-2 start-2 grid size-6 place-items-center rounded-md bg-black/45 text-[11px] font-semibold text-white tabular-nums" x-text="i + 1"></span>
+                  <div class="absolute top-2 end-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    <button type="button" x-show="i !== 0" class="grid size-7 place-items-center rounded-md bg-surface/90 text-muted shadow-card hover:text-fg" @click="makeCover(i)" aria-label="انتخاب به‌عنوان تصویر اصلی" data-tip="تصویر اصلی"><i class="ti ti-star text-[15px]"></i></button>
+                    <button type="button" class="grid size-7 place-items-center rounded-md bg-surface/90 text-danger shadow-card hover:bg-danger hover:text-white" @click="removeImage(i)" :aria-label="'حذف تصویر ' + (i + 1)"><i class="ti ti-trash text-[15px]"></i></button>
+                  </div>
+                </li>
+              </template>
+            </ul>
+            <div x-show="!form.images.length" class="empty py-6">
+              <p class="empty-text">هنوز تصویری اضافه نشده است.</p>
+            </div>
+          </div>
+
+          <!-- Variants -->
+          <div x-show="tab === 'variants'" x-cloak id="panel-variants" role="tabpanel" aria-labelledby="tab-variants" class="py-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5">
+              <div>
+                <p class="section-title">تنوع‌های محصول</p>
+                <p class="mt-0.5 text-[12.5px] text-muted">رنگ و اندازه‌های مختلف با قیمت و موجودی جداگانه</p>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" @click="addVariant()"><i class="ti ti-plus text-[16px]"></i>افزودن تنوع</button>
+            </div>
+            <div class="relative mt-4 overflow-x-auto" x-show="form.variants.length">
+              <table class="table min-w-[780px]">
+                <thead>
+                  <tr>
+                    <th class="w-36">رنگ</th><th class="w-32">اندازه</th><th class="min-w-48">کد کالا (SKU)</th><th class="w-40">قیمت</th><th class="w-24">موجودی</th><th class="w-12"><span class="sr-only">حذف</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="(v, i) in form.variants" :key="v.id">
+                    <tr>
+                      <td class="!py-2">
+                        <div class="flex items-center gap-2">
+                          <span class="size-4 shrink-0 rounded-full ring-1 ring-line-strong" :style="{ background: colorHex(v.color) }"></span>
+                          <select class="input input-sm select" x-model="v.color" :aria-label="'رنگ تنوع ' + (i + 1)">
+                            <template x-for="c in COLORS" :key="c.name"><option :value="c.name" x-text="c.name" :selected="c.name === v.color"></option></template>
+                          </select>
+                        </div>
+                      </td>
+                      <td class="!py-2"><input class="input input-sm" x-model="v.size" :aria-label="'اندازه‌ی تنوع ' + (i + 1)"></td>
+                      <td class="!py-2">
+                        <input dir="ltr" class="input input-sm field-ltr uppercase" x-model="v.sku" :class="err('variant-' + v.id) && 'is-invalid'" :aria-label="'کد کالای تنوع ' + (i + 1)" :id="'f-variant-' + v.id">
+                      </td>
+                      <td class="!py-2"><div x-data="money()" x-model="v.price" data-ui="money" data-size="sm"></div></td>
+                      <td class="!py-2"><input type="number" min="0" dir="ltr" class="input input-sm field-ltr no-spin" x-model.number="v.stock" :aria-label="'موجودی تنوع ' + (i + 1)"></td>
+                      <td class="!py-2 !px-2"><button type="button" class="icon-btn size-8 hover:text-danger" @click="removeVariant(i)" :aria-label="'حذف تنوع ' + (i + 1)"><i class="ti ti-trash text-[17px]"></i></button></td>
+                    </tr>
+                  </template>
+                </tbody>
+                <tfoot>
+                  <tr class="text-[12.5px] text-muted">
+                    <td colspan="3" class="px-4 py-3">جمع موجودی تنوع‌ها</td>
+                    <td class="px-4 py-3"></td>
+                    <td class="px-4 py-3 font-semibold tabular-nums text-fg" x-text="fmt(form.variants.reduce((a, v) => a + (Number(v.stock) || 0), 0))"></td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div x-show="!form.variants.length" class="empty py-10">
+              <span class="empty-icon"><i class="ti ti-versions"></i></span>
+              <p class="empty-title">این محصول تنوعی ندارد</p>
+              <p class="empty-text">اگر محصول در رنگ یا اندازه‌های مختلف عرضه می‌شود، برای هرکدام یک تنوع بسازید.</p>
+              <button type="button" class="btn btn-primary mt-4" @click="addVariant()"><i class="ti ti-plus text-[17px]"></i>افزودن اولین تنوع</button>
+            </div>
+          </div>
+
+          <!-- SEO -->
+          <div x-show="tab === 'seo'" x-cloak id="panel-seo" role="tabpanel" aria-labelledby="tab-seo" class="space-y-5 p-5">
+            <div class="rounded-xl border border-line bg-canvas/60 p-4">
+              <p class="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-subtle"><i class="ti ti-brand-google text-[15px]"></i>پیش‌نمایش در نتایج جستجو</p>
+              <div class="rounded-lg bg-surface p-4 shadow-card">
+                <div class="flex items-center gap-2.5">
+                  <span class="grid size-7 place-items-center rounded-full bg-primary text-primary-fg"><i class="ti ti-layout-grid text-[14px]"></i></span>
+                  <div class="min-w-0 leading-tight">
+                    <p class="text-[13px] font-medium">فروشگاه آرمان</p>
+                    <p class="truncate text-[12px] text-muted" dir="ltr" style="text-align: right">https://arman-shop.ir › product › <span x-text="form.slug || '…'"></span></p>
+                  </div>
+                </div>
+                <p class="mt-2 line-clamp-1 text-[17px] leading-7 text-[#1a0dab] dark:text-[#8ab4f8]" x-text="seoTitleOut"></p>
+                <p class="mt-0.5 line-clamp-2 text-[13px] leading-6 text-muted" x-text="seoDescOut"></p>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="label" for="f-seo-title">عنوان سئو</label>
+                <span class="mb-1.5 text-[11.5px] tabular-nums" :class="form.seoTitle.length > 60 ? 'text-danger' : 'text-subtle'" x-text="form.seoTitle.length + ' / 60'"></span>
+              </div>
+              <input id="f-seo-title" class="input" x-model="form.seoTitle" @blur="touch('seoTitle')" :class="err('seoTitle') && 'is-invalid'" :placeholder="form.name">
+              <p x-show="err('seoTitle')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('seoTitle')"></span></p>
+            </div>
+            <div>
+              <label class="label" for="f-slug">نامک (Slug)</label>
+              <div class="flex overflow-hidden rounded-lg" dir="ltr">
+                <span class="flex items-center whitespace-nowrap rounded-s-lg border border-e-0 border-line bg-canvas px-3 text-[12.5px] text-subtle"><span class="max-sm:hidden">arman-shop.ir</span>/product/</span>
+                <input id="f-slug" class="input min-w-0 rounded-s-none field-ltr" x-model="form.slug" @blur="touch('slug')" :class="err('slug') && 'is-invalid'" placeholder="wireless-headset-h7">
+              </div>
+              <p x-show="err('slug')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('slug')"></span></p>
+            </div>
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="label" for="f-seo-desc">توضیحات متا</label>
+                <span class="mb-1.5 text-[11.5px] tabular-nums" :class="form.seoDesc.length > 160 ? 'text-danger' : 'text-subtle'" x-text="form.seoDesc.length + ' / 160'"></span>
+              </div>
+              <textarea id="f-seo-desc" class="textarea" rows="3" x-model="form.seoDesc" @blur="touch('seoDesc')" :class="err('seoDesc') && 'is-invalid'" placeholder="خلاصه‌ای جذاب از محصول برای نمایش در نتایج جستجو"></textarea>
+              <p x-show="err('seoDesc')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('seoDesc')"></span></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== Side column ===== -->
+        <div class="space-y-6 lg:col-span-4">
+          <section class="card" aria-labelledby="st-title">
+            <div class="card-header-bordered"><h2 id="st-title" class="card-title">وضعیت انتشار</h2></div>
+            <div class="space-y-4 p-5">
+              <fieldset class="space-y-2.5">
+                <legend class="sr-only">وضعیت</legend>
+                <template x-for="s in STATUSES" :key="s.id">
+                  <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition" :class="form.status === s.id ? 'border-primary bg-primary/[.04]' : 'border-line hover:border-line-strong'">
+                    <input type="radio" name="status" class="radio mt-0.5" :value="s.id" x-model="form.status">
+                    <span><span class="block text-[13px] font-medium" x-text="s.label"></span><span class="block text-[11.5px] text-muted" x-text="s.hint"></span></span>
+                  </label>
+                </template>
+              </fieldset>
+              <div class="flex items-center justify-between gap-4 border-t border-line pt-4">
+                <span><span class="block text-[13px] font-medium">محصول ویژه</span><span class="block text-[11.5px] text-muted">در صفحه‌ی اول فروشگاه نمایش داده شود.</span></span>
+                <button type="button" role="switch" class="switch" :class="form.featured && 'is-on'" :aria-checked="String(form.featured)" aria-label="محصول ویژه" @click="form.featured = !form.featured"><span class="switch-knob"></span></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="org-title">
+            <div class="card-header-bordered"><h2 id="org-title" class="card-title">دسته‌بندی و برچسب‌ها</h2></div>
+            <div class="space-y-4 p-5">
+              <div>
+                <label class="label label-required" for="f-category">دسته‌بندی</label>
+                <div x-data="combobox({ options: CATEGORY_OPTIONS, placeholder: 'یک دسته را انتخاب کنید', searchPlaceholder: 'جستجوی دسته…' })" x-model="form.category" x-effect="invalid = !!err('category')" data-ui="combobox" data-id="f-category" @change="touch('category')"></div>
+                <p x-show="err('category')" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="err('category')"></span></p>
+              </div>
+              <div>
+                <label class="label" for="f-tags">برچسب‌ها</label>
+                <div x-data="tagInput({ placeholder: 'برچسب و سپس Enter' })" x-model="form.tags" data-ui="taginput" data-id="f-tags"></div>
+                <p class="help">با Enter یا ویرگول جدا کنید. حداکثر <span class="tabular-nums">20</span> برچسب.</p>
+              </div>
+              <div>
+                <label class="label" for="f-brand">سازنده</label>
+                <select id="f-brand" class="input select" x-model="form.brand">
+                  <option value="nova">نوا گیمز</option>
+                  <option value="pixel">پیکسل‌لب</option>
+                  <option value="vision">ویژن‌تک</option>
+                  <option value="arman">تولید اختصاصی آرمان</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="sum-title">
+            <div class="card-header-bordered"><h2 id="sum-title" class="card-title">خلاصه</h2></div>
+            <dl class="dl px-5 py-2">
+              <div><dt>قیمت نهایی</dt><dd><span class="tabular-nums" x-text="fmt(form.sale.enabled && form.sale.price ? form.sale.price : form.price)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+              <div><dt>موجودی کل</dt><dd class="tabular-nums" x-text="fmt(form.variants.length ? form.variants.reduce((a, v) => a + (Number(v.stock) || 0), 0) : form.stock)"></dd></div>
+              <div><dt>تعداد تنوع</dt><dd class="tabular-nums" x-text="form.variants.length"></dd></div>
+              <div><dt>تعداد تصاویر</dt><dd class="tabular-nums" x-text="form.images.length"></dd></div>
+              <div><dt>تاریخ ایجاد</dt><dd><span dir="ltr" class="tabular-nums">1405/06/18</span></dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <!-- ===== Sticky save bar (visible when dirty) ===== -->
+      <div x-show="dirty" x-cloak
+           x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0"
+           x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 translate-y-4"
+           class="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 lg:ps-[calc(var(--sb-w)+1rem)]" role="region" aria-label="ذخیره‌ی تغییرات">
+        <div class="mx-auto flex max-w-[1100px] flex-wrap items-center gap-3 rounded-xl border border-line bg-elevated px-4 py-3 shadow-pop">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-warning/10 text-warning"><i class="ti ti-alert-triangle text-[18px]"></i></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] font-semibold">تغییرات ذخیره‌نشده دارید</p>
+            <p class="text-[11.5px] text-muted max-sm:hidden">با ترک صفحه، تغییرات از بین می‌رود. <kbd class="kbd" dir="ltr">Ctrl</kbd> + <kbd class="kbd">S</kbd> برای ذخیره.</p>
+          </div>
+          <button type="button" class="btn btn-ghost" @click="discard()">لغو تغییرات</button>
+          <button type="button" class="btn btn-primary" :disabled="saving" @click="save()">
+            <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>
+            <span x-text="saving ? 'در حال ذخیره…' : 'ذخیره'"></span>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Demo data ---------- */
+    const CATEGORY_OPTIONS = [
+      { value: 'console-home', label: 'کنسول خانگی', hint: 'کنسول بازی', icon: 'device-gamepad-2' },
+      { value: 'console-handheld', label: 'کنسول دستی', hint: 'کنسول بازی', icon: 'device-nintendo' },
+      { value: 'acc-controller', label: 'دسته‌ی بازی', hint: 'لوازم جانبی', icon: 'device-gamepad' },
+      { value: 'acc-headset', label: 'هدست و هدفون', hint: 'لوازم جانبی', icon: 'headphones' },
+      { value: 'acc-wheel', label: 'فرمان و پدال', hint: 'لوازم جانبی', icon: 'steering-wheel' },
+      { value: 'acc-storage', label: 'حافظه و هارد', hint: 'لوازم جانبی', icon: 'device-sd-card' },
+      { value: 'acc-charge', label: 'شارژر و کابل', hint: 'لوازم جانبی', icon: 'plug' },
+      { value: 'game-action', label: 'اکشن و ماجراجویی', hint: 'بازی‌ها', icon: 'sword' },
+      { value: 'game-sport', label: 'ورزشی', hint: 'بازی‌ها', icon: 'ball-football' },
+      { value: 'game-race', label: 'مسابقه‌ای', hint: 'بازی‌ها', icon: 'car' },
+      { value: 'gift-store', label: 'گیفت کارت فروشگاهی', hint: 'گیفت کارت', icon: 'gift-card' },
+      { value: 'gift-sub', label: 'اشتراک آنلاین', hint: 'گیفت کارت', icon: 'crown' },
+      { value: 'vr', label: 'هدست واقعیت مجازی', hint: 'واقعیت مجازی', icon: 'cardboards' },
+    ];
+    const COLORS = [
+      { name: 'مشکی', hex: '#1f2128' }, { name: 'سفید', hex: '#f4f5f7' }, { name: 'سرمه‌ای', hex: '#2b3a67' },
+      { name: 'قرمز', hex: '#d64545' }, { name: 'سبز', hex: '#2f9e6b' }, { name: 'خاکستری', hex: '#8a909c' },
+    ];
+    const STATUSES = [
+      { id: 'active', label: 'منتشرشده', hint: 'برای همه‌ی بازدیدکنندگان قابل مشاهده است.', cls: 'badge-success' },
+      { id: 'draft', label: 'پیش‌نویس', hint: 'فقط مدیران آن را می‌بینند.', cls: 'badge-muted' },
+      { id: 'archived', label: 'بایگانی‌شده', hint: 'از فروشگاه پنهان است ولی حذف نمی‌شود.', cls: 'badge-warning' },
+    ];
+    const INITIAL_DESCRIPTION = '<h3>صدای فراگیر، بدون سیم</h3><p>هدست بی‌سیم مدل H7 با درایورهای <strong>50 میلی‌متری</strong> و تأخیر بسیار کم، برای بازی‌های رقابتی طراحی شده است.</p><ul><li>اتصال بی‌سیم با گیرنده‌ی USB و بلوتوث</li><li>باتری تا 30 ساعت</li><li>میکروفون جداشدنی با حذف نویز</li></ul>';
+
+    const PRODUCT = {
+      name: 'هدست بی‌سیم مدل H7',
+      short: 'هدست گیمینگ بی‌سیم با صدای فراگیر، باتری 30 ساعته و میکروفون حذف نویز.',
+      description: INITIAL_DESCRIPTION,
+      price: 6950000, compare: 7900000, cost: 5100000,
+      sale: { enabled: true, price: 6490000, dates: { start: '1405/09/15', end: '1405/09/30' } },
+      sku: 'AC-1009-H7', barcode: '6260000012345', stock: 24, lowStock: 5, track: true, backorder: false,
+      images: [
+        { id: 'img1', name: 'نمای روبه‌رو', icon: 'headphones', c1: 1, c2: 2 },
+        { id: 'img2', name: 'نمای کناری', icon: 'headset', c1: 2, c2: 3 },
+        { id: 'img3', name: 'گیرنده‌ی بی‌سیم', icon: 'usb', c1: 4, c2: 1 },
+        { id: 'img4', name: 'جعبه', icon: 'box', c1: 3, c2: 4 },
+      ],
+      variants: [
+        { id: 'v1', color: 'مشکی', size: 'استاندارد', sku: 'AC-1009-H7-BLK', price: 6950000, stock: 14 },
+        { id: 'v2', color: 'سفید', size: 'استاندارد', sku: 'AC-1009-H7-WHT', price: 6950000, stock: 7 },
+        { id: 'v3', color: 'سرمه‌ای', size: 'نسخه‌ی ویژه', sku: 'AC-1009-H7-NVY', price: 7450000, stock: 3 },
+      ],
+      seoTitle: 'خرید هدست بی‌سیم گیمینگ مدل H7 | فروشگاه آرمان',
+      slug: 'wireless-gaming-headset-h7',
+      seoDesc: 'هدست بی‌سیم H7 با صدای فراگیر، باتری 30 ساعته و ارسال سریع به سراسر ایران. قیمت و مشخصات کامل را ببینید.',
+      status: 'active', featured: true, category: 'acc-headset', tags: ['بی‌سیم', 'گیمینگ', 'بلوتوث'], brand: 'nova',
+    };
+
+    /* Quill lives outside Alpine's reactive proxies. */
+    let quill = null;
+
+    function productEdit() {
+      return {
+        CATEGORY_OPTIONS, COLORS, STATUSES,
+        form: JSON.parse(JSON.stringify(PRODUCT)),
+        snapshot: '',
+        tab: 'general',
+        tabs: [
+          { id: 'general', label: 'عمومی', icon: 'file-text' },
+          { id: 'pricing', label: 'قیمت و موجودی', icon: 'currency-dollar' },
+          { id: 'images', label: 'تصاویر', icon: 'photo' },
+          { id: 'variants', label: 'تنوع‌ها', icon: 'versions' },
+          { id: 'seo', label: 'سئو', icon: 'world-search' },
+        ],
+        touched: {},
+        submitted: false,
+        showSummary: false,
+        saving: false,
+        over: false,
+        savedAt: 'امروز، 10:42',
+
+        init() {
+          this.snapshot = this.serialize();
+          window.addEventListener('beforeunload', (e) => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } });
+          this.initEditor();
+        },
+        initEditor() {
+          const start = () => {
+            if (!window.Quill) return setTimeout(start, 40);
+            quill = new Quill(this.$refs.editor, {
+              theme: 'snow',
+              placeholder: 'توضیحات کامل محصول را بنویسید…',
+              modules: { toolbar: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], [{ align: [] }, { direction: 'rtl' }], ['link', 'blockquote'], ['clean']] },
+            });
+            quill.root.setAttribute('dir', 'rtl');
+            quill.root.setAttribute('aria-label', 'توضیحات کامل محصول');
+            quill.clipboard.dangerouslyPasteHTML(this.form.description, 'silent');
+            this.form.description = quill.root.innerHTML;
+            this.snapshot = this.serialize();
+            quill.on('text-change', () => { this.form.description = quill.getText().trim() ? quill.root.innerHTML : ''; });
+          };
+          start();
+        },
+
+        /* ----- dirty tracking ----- */
+        serialize() { return JSON.stringify(this.form, (k, v) => (k === 'uploading' ? undefined : v)); },
+        get dirty() { return this.serialize() !== this.snapshot; },
+        discard() {
+          Arman.confirm({ title: 'لغو تغییرات', message: 'همه‌ی تغییرات ذخیره‌نشده از بین می‌رود.', confirmText: 'لغو تغییرات', icon: 'arrow-back-up' }).then((ok) => {
+            if (!ok) return;
+            this.form = JSON.parse(this.snapshot);
+            if (quill) quill.clipboard.dangerouslyPasteHTML(this.form.description, 'silent');
+            this.touched = {}; this.submitted = false; this.showSummary = false;
+            notify('info', 'تغییرات لغو شد', 'فرم به آخرین نسخه‌ی ذخیره‌شده برگشت.');
+          });
+        },
+
+        /* ----- validation ----- */
+        get errors() {
+          const f = this.form, e = {};
+          if (!f.name.trim()) e.name = 'نام محصول را وارد کنید.';
+          else if (f.name.trim().length < 3) e.name = 'نام محصول باید دست‌کم 3 حرف باشد.';
+          if (f.short.length > 160) e.short = 'توضیح کوتاه نباید بیشتر از 160 حرف باشد.';
+          if (!f.price) e.price = 'قیمت فروش را وارد کنید.';
+          if (f.compare && f.compare <= f.price) e.compare = 'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.';
+          if (f.sale.enabled) {
+            if (!f.sale.price) e.salePrice = 'قیمت ویژه را وارد کنید.';
+            else if (f.sale.price >= f.price) e.salePrice = 'قیمت ویژه باید کمتر از قیمت فروش باشد.';
+            if (!f.sale.dates.start || !f.sale.dates.end) e.saleDates = 'تاریخ شروع و پایان فروش ویژه را انتخاب کنید.';
+          }
+          if (!f.sku.trim()) e.sku = 'کد کالا را وارد کنید.';
+          else if (!/^[A-Za-z0-9-]+$/.test(f.sku)) e.sku = 'کد کالا فقط می‌تواند حروف انگلیسی، عدد و خط تیره داشته باشد.';
+          if (f.track && (f.stock === '' || f.stock < 0)) e.stock = 'موجودی نمی‌تواند منفی باشد.';
+          if (!f.images.length) e.images = 'دست‌کم یک تصویر برای محصول بارگذاری کنید.';
+          const seen = new Set([f.sku.toUpperCase()]);
+          f.variants.forEach((v, i) => {
+            const s = (v.sku || '').toUpperCase();
+            if (!s) e['variant-' + v.id] = 'کد کالای تنوع ' + (i + 1) + ' خالی است.';
+            else if (seen.has(s)) e['variant-' + v.id] = 'کد کالای تنوع ' + (i + 1) + ' تکراری است.';
+            seen.add(s);
+          });
+          if (f.seoTitle.length > 60) e.seoTitle = 'عنوان سئو بهتر است کمتر از 60 حرف باشد.';
+          if (f.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(f.slug)) e.slug = 'نامک فقط با حروف کوچک انگلیسی، عدد و خط تیره نوشته می‌شود.';
+          if (f.seoDesc.length > 160) e.seoDesc = 'توضیحات متا نباید بیشتر از 160 حرف باشد.';
+          if (!f.category) e.category = 'یک دسته‌بندی انتخاب کنید.';
+          return e;
+        },
+        err(field) { return (this.submitted || this.touched[field]) ? this.errors[field] : ''; },
+        touch(field) { this.touched[field] = true; },
+        fieldTab(field) {
+          if (field.startsWith('variant-')) return 'variants';
+          return { name: 'general', short: 'general', price: 'pricing', compare: 'pricing', salePrice: 'pricing', saleDates: 'pricing', sku: 'pricing', stock: 'pricing', images: 'images', seoTitle: 'seo', slug: 'seo', seoDesc: 'seo' }[field] || null;
+        },
+        tabErrors(tab) { return this.submitted ? Object.keys(this.errors).filter((k) => this.fieldTab(k) === tab).length : 0; },
+        get errorList() { return Object.entries(this.errors).map(([field, msg]) => ({ field, msg })); },
+        goTo(field) {
+          const t = this.fieldTab(field);
+          if (t) this.tab = t;
+          const id = { salePrice: 'f-sale-price', saleDates: 'f-sale-dates', seoTitle: 'f-seo-title', seoDesc: 'f-seo-desc', images: 'f-images' }[field] || 'f-' + field;
+          this.$nextTick(() => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            el.focus({ preventScroll: true });
+          });
+        },
+
+        /* ----- save ----- */
+        async save() {
+          if (this.saving) return;
+          this.submitted = true;
+          if (this.errorList.length) {
+            this.showSummary = true;
+            this.$nextTick(() => { this.$refs.summary.focus(); this.$refs.summary.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+            notify('error', 'خطا در اطلاعات فرم', this.errorList.length + ' مورد نیاز به اصلاح دارد.');
+            return;
+          }
+          this.showSummary = false;
+          this.saving = true;
+          await sleep(900);
+          this.saving = false;
+          this.snapshot = this.serialize();
+          const d = new Date();
+          this.savedAt = 'امروز، ' + Arman.pad2(d.getHours()) + ':' + Arman.pad2(d.getMinutes());
+          notify('success', 'محصول ذخیره شد', '«' + this.form.name + '» با موفقیت به‌روزرسانی شد.');
+        },
+        remove() {
+          Arman.confirm({ title: 'حذف محصول', message: 'محصول «' + this.form.name + '» و همه‌ی تنوع‌ها و تصاویرش برای همیشه حذف می‌شود.', confirmText: 'حذف محصول', icon: 'trash' }).then((ok) => {
+            if (!ok) return;
+            this.snapshot = this.serialize();
+            notify('success', 'محصول حذف شد', 'در حال بازگشت به فهرست محصولات…');
+            setTimeout(() => { window.location.href = 'products.html'; }, 1200);
+          });
+        },
+
+        /* ----- pricing helpers ----- */
+        get discountPct() { const f = this.form; return f.compare > f.price && f.price ? Math.round((1 - f.price / f.compare) * 100) : 0; },
+        get margin() { const f = this.form; return f.price ? Math.round(((f.price - f.cost) / f.price) * 100) : 0; },
+        get statusMeta() { return STATUSES.find((s) => s.id === this.form.status); },
+
+        /* ----- images ----- */
+        addFiles(list) {
+          const files = [...(list || [])];
+          const room = 8 - this.form.images.length;
+          if (!files.length) return;
+          const ok = files.filter((f) => f.type.startsWith('image/') && f.size <= 5 * 1024 * 1024).slice(0, room);
+          if (ok.length < files.length) notify('warning', 'بعضی فایل‌ها اضافه نشد', 'فقط تصویرهای کمتر از 5 مگابایت و حداکثر 8 تصویر پذیرفته می‌شود.');
+          ok.forEach((file) => {
+            const img = { id: 'img' + uid(), name: file.name, url: URL.createObjectURL(file), uploading: true };
+            this.form.images.push(img);
+            setTimeout(() => { const x = this.form.images.find((i) => i.id === img.id); if (x) x.uploading = false; }, 700 + Math.random() * 600);
+          });
+          if (ok.length) this.touch('images');
+        },
+        moveImage(id, position) {
+          const arr = this.form.images;
+          const from = arr.findIndex((i) => i.id === id);
+          if (from < 0) return;
+          const [item] = arr.splice(from, 1);
+          arr.splice(position, 0, item);
+        },
+        makeCover(i) { this.moveImage(this.form.images[i].id, 0); notify('success', 'تصویر اصلی تغییر کرد', ''); },
+        removeImage(i) { this.form.images.splice(i, 1); this.touch('images'); },
+
+        /* ----- variants ----- */
+        colorHex(name) { return (COLORS.find((c) => c.name === name) || COLORS[0]).hex; },
+        addVariant() {
+          const n = this.form.variants.length + 1;
+          this.form.variants.push({ id: 'v' + uid(), color: 'مشکی', size: 'استاندارد', sku: this.form.sku + '-V' + n, price: this.form.price, stock: 0 });
+        },
+        removeVariant(i) { this.form.variants.splice(i, 1); },
+
+        /* ----- SEO preview ----- */
+        get seoTitleOut() { return this.form.seoTitle || this.form.name || 'عنوان محصول'; },
+        get seoDescOut() { return this.form.seoDesc || this.form.short || 'توضیحات متا هنوز نوشته نشده است.'; },
+      };
+    }
+  </script>
+</body>
+</html>

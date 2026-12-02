@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تیکت‌های پشتیبانی · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="tickets">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="ticketsPage()">
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">تیکت‌های پشتیبانی</h1>
+          <p class="page-sub">پیام‌های مشتریان را پیگیری کنید و در یک جا پاسخ دهید.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="exportCSV()"><i class="ti ti-download text-[17px] text-muted"></i>خروجی فهرست</button>
+        </div>
+      </section>
+
+      <!-- Stats -->
+      <section class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="آمار پشتیبانی">
+        <template x-for="s in stats" :key="s.label">
+          <article class="card flex items-center gap-3.5 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="TONES[s.tone].soft"><i class="ti text-[20px]" :class="'ti-' + s.icon"></i></span>
+            <div class="min-w-0">
+              <p class="truncate text-[12.5px] text-muted" x-text="s.label"></p>
+              <p class="mt-1 text-[19px] leading-none font-bold tabular-nums"><span dir="ltr" x-text="s.value"></span> <span class="text-[11.5px] font-normal text-subtle" x-text="s.unit"></span></p>
+            </div>
+          </article>
+        </template>
+      </section>
+
+      <!-- Two-pane workspace -->
+      <section class="card overflow-hidden lg:grid lg:h-[calc(100dvh-9rem)] lg:min-h-[620px] lg:grid-cols-[340px_minmax(0,1fr)] 2xl:grid-cols-[360px_minmax(0,1fr)_290px]" aria-label="صندوق تیکت‌ها">
+
+        <!-- List pane -->
+        <div class="flex min-h-0 flex-col border-line lg:border-e" :class="current && 'max-lg:hidden'">
+          <div class="space-y-3 border-b border-line p-4">
+            <div class="relative">
+              <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+              <input type="search" x-model.debounce.150ms="q" class="input h-9 ps-9" placeholder="جستجوی موضوع، مشتری یا شماره" aria-label="جستجو در تیکت‌ها">
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="فیلتر وضعیت" @keydown="tabKeys($event)">
+              <template x-for="s in statusTabs" :key="s.id">
+                <button type="button" role="tab" class="pill h-7 px-2.5 text-[12px]" :aria-selected="String(status === s.id)" :tabindex="status === s.id ? 0 : -1" @click="status = s.id">
+                  <span x-text="s.label"></span><span class="pill-count" :class="status === s.id && 'bg-canvas/20'" x-text="countStatus(s.id)"></span>
+                </button>
+              </template>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="f-priority" class="shrink-0 text-[12px] text-muted">اولویت</label>
+              <select id="f-priority" class="input input-sm select" x-model="priority">
+                <option value="all">همه‌ی اولویت‌ها</option>
+                <template x-for="p in priorities" :key="p.id"><option :value="p.id" x-text="p.label"></option></template>
+              </select>
+              <label class="flex shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-muted"><input type="checkbox" class="check" x-model="mineOnly">تیکت‌های من</label>
+            </div>
+          </div>
+
+          <ul class="min-h-0 flex-1 divide-y divide-line overflow-y-auto" aria-label="فهرست تیکت‌ها">
+            <template x-for="t in filtered" :key="t.id">
+              <li>
+                <button type="button" class="relative flex w-full gap-3 px-4 py-3.5 text-start transition" :class="current && current.id === t.id ? 'bg-primary/[.07]' : 'hover:bg-fg/[.03]'"
+                        @click="openTicket(t)" :aria-current="current && current.id === t.id ? 'true' : null">
+                  <span x-show="current && current.id === t.id" class="absolute inset-y-0 start-0 w-[3px] bg-primary"></span>
+                  <span class="avatar" :class="avatarTone(t.customer.name)" x-text="initial(t.customer.name)"></span>
+                  <span class="min-w-0 flex-1">
+                    <span class="flex items-center gap-2">
+                      <span class="truncate text-[13px]" :class="t.unread ? 'font-bold' : 'font-medium'" x-text="t.customer.name"></span>
+                      <span class="ms-auto shrink-0 text-[11px] text-subtle" x-text="t.updated"></span>
+                    </span>
+                    <span class="mt-0.5 block truncate text-[13px]" :class="t.unread ? 'font-semibold text-fg' : 'text-fg'" x-text="t.subject"></span>
+                    <span class="mt-0.5 block truncate text-[12px] text-muted" x-text="lastMessage(t).text"></span>
+                    <span class="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span class="text-[11px] tabular-nums text-subtle" dir="ltr" x-text="'#' + t.id"></span>
+                      <span class="badge badge-dot px-1.5 py-0 text-[11px]" :class="statusOf(t.status).cls" x-text="statusOf(t.status).label"></span>
+                      <span class="badge px-1.5 py-0 text-[11px]" :class="priorityOf(t.priority).cls"><i class="ti text-[12px]" :class="'ti-' + priorityOf(t.priority).icon"></i><span x-text="priorityOf(t.priority).label"></span></span>
+                      <span x-show="t.unread" class="ms-auto size-2 rounded-full bg-primary" aria-label="خوانده‌نشده"></span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </template>
+          </ul>
+          <div x-show="!filtered.length" x-cloak class="empty flex-1">
+            <span class="empty-icon"><i class="ti ti-inbox-off"></i></span>
+            <p class="empty-title">تیکتی پیدا نشد</p>
+            <p class="empty-text">فیلترها را تغییر دهید یا عبارت دیگری جستجو کنید.</p>
+            <button type="button" class="btn btn-secondary btn-sm mt-3" @click="resetFilters()">پاک کردن فیلترها</button>
+          </div>
+        </div>
+
+        <!-- Conversation pane -->
+        <div class="flex min-h-0 min-w-0 flex-col" :class="!current && 'max-lg:hidden'">
+          <template x-if="!current">
+            <div class="empty my-auto">
+              <span class="empty-icon"><i class="ti ti-messages"></i></span>
+              <p class="empty-title">یک تیکت را انتخاب کنید</p>
+              <p class="empty-text">گفت‌وگو و جزئیات تیکت اینجا نمایش داده می‌شود.</p>
+            </div>
+          </template>
+          <template x-if="current">
+            <div class="flex min-h-0 flex-1 flex-col">
+              <!-- Conversation header -->
+              <div class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
+                <button type="button" class="icon-btn size-8 lg:hidden" @click="current = null" aria-label="بازگشت به فهرست تیکت‌ها"><i class="ti ti-arrow-right text-[18px]"></i></button>
+                <div class="min-w-0 flex-1">
+                  <h2 class="truncate text-[15px] font-semibold" x-text="current.subject"></h2>
+                  <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted">
+                    <span dir="ltr" class="tabular-nums" x-text="'#' + current.id"></span>
+                    <span class="text-line-strong">·</span><span x-text="current.customer.name"></span>
+                    <span class="text-line-strong">·</span><span x-text="current.category"></span>
+                  </p>
+                </div>
+                <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape.stop="close(true)">
+                  <button type="button" x-ref="trigger" class="btn btn-secondary btn-sm" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu">
+                    <span class="size-2 rounded-full" :class="statusOf(current.status).dot"></span><span x-text="statusOf(current.status).label"></span><i class="ti ti-chevron-down text-[14px] text-subtle"></i>
+                  </button>
+                  <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-48" role="menu" aria-label="تغییر وضعیت" @keydown="menuKeys($event)">
+                    <p class="menu-label">تغییر وضعیت</p>
+                    <template x-for="s in statuses" :key="s.id">
+                      <button type="button" class="menu-item" role="menuitemradio" :aria-checked="String(current.status === s.id)" @click="setStatus(s.id); close(true)">
+                        <span class="size-2 rounded-full" :class="s.dot"></span><span class="flex-1" x-text="s.label"></span>
+                        <i x-show="current.status === s.id" class="ti ti-check text-[16px] text-primary"></i>
+                      </button>
+                    </template>
+                  </div>
+                </div>
+                <button type="button" class="icon-btn size-8 2xl:hidden" @click="showMeta = !showMeta" :aria-expanded="String(showMeta)" aria-controls="ticket-meta-inline" aria-label="اطلاعات تیکت" data-tip="اطلاعات تیکت"><i class="ti ti-info-circle text-[19px]"></i></button>
+              </div>
+
+              <!-- Inline metadata (below 2xl) -->
+              <div id="ticket-meta-inline" x-show="showMeta" x-collapse class="border-b border-line bg-canvas/50 2xl:hidden">
+                <div class="p-4 sm:p-5" data-meta-slot="inline"></div>
+              </div>
+
+              <!-- Messages -->
+              <div class="min-h-[360px] flex-1 space-y-5 overflow-y-auto bg-canvas/40 px-4 py-5 sm:px-6" x-ref="thread" aria-live="polite" aria-label="گفت‌وگو">
+                <template x-for="m in current.messages" :key="m.id">
+                  <div class="flex gap-2.5" :class="m.from === 'customer' ? '' : 'flex-row-reverse'">
+                    <span class="avatar avatar-sm mt-0.5" :class="m.from === 'customer' ? avatarTone(current.customer.name) : (m.from === 'note' ? 'bg-warning/15 text-warning' : 'bg-primary text-primary-fg')" x-text="initial(m.author)"></span>
+                    <div class="max-w-[85%] sm:max-w-[75%]" :class="m.from === 'customer' ? '' : 'items-end text-end'">
+                      <p class="mb-1 flex items-center gap-1.5 text-[11.5px] text-subtle" :class="m.from !== 'customer' && 'justify-end'">
+                        <span class="font-medium text-muted" x-text="m.author"></span>
+                        <span x-show="m.from === 'note'" class="badge badge-warning px-1.5 py-0 text-[10.5px]"><i class="ti ti-lock text-[11px]"></i>یادداشت داخلی</span>
+                        <span x-text="m.time"></span>
+                      </p>
+                      <div class="inline-block rounded-2xl px-4 py-2.5 text-start text-[13px] leading-7 whitespace-pre-line"
+                           :class="{
+                             'rounded-ss-md border border-line bg-surface': m.from === 'customer',
+                             'rounded-se-md bg-primary text-primary-fg': m.from === 'agent',
+                             'rounded-se-md border border-dashed border-warning/50 bg-warning/[.08]': m.from === 'note',
+                           }" x-text="m.text"></div>
+                      <div x-show="m.attachments && m.attachments.length" class="mt-2 flex flex-wrap gap-2" :class="m.from !== 'customer' && 'justify-end'">
+                        <template x-for="a in m.attachments || []" :key="a.name">
+                          <a href="#" @click.prevent="notify('info', 'دانلود پیوست', '«' + a.name + '» در حال دانلود است.')" class="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-start text-[12px] transition hover:border-line-strong">
+                            <i class="ti text-[18px] text-muted" :class="a.name.endsWith('.pdf') ? 'ti-file-type-pdf' : 'ti-photo'"></i>
+                            <span class="min-w-0"><span class="block max-w-40 truncate font-medium" dir="ltr" x-text="a.name"></span><span class="block text-[11px] text-subtle" dir="ltr" x-text="a.size"></span></span>
+                          </a>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
+              <!-- Composer -->
+              <form class="border-t border-line p-3 sm:p-4" :class="mode === 'note' && 'bg-warning/[.05]'" @submit.prevent="send()">
+                <div class="mb-2.5 flex flex-wrap items-center gap-2">
+                  <div class="segmented" role="radiogroup" aria-label="نوع پیام" @keydown="tabKeys($event)">
+                    <button type="button" role="radio" class="segment h-7 px-3 text-[12px]" :aria-checked="String(mode === 'reply')" :tabindex="mode === 'reply' ? 0 : -1" @click="mode = 'reply'"><i class="ti ti-arrow-back-up text-[14px]"></i>پاسخ به مشتری</button>
+                    <button type="button" role="radio" class="segment h-7 px-3 text-[12px]" :aria-checked="String(mode === 'note')" :tabindex="mode === 'note' ? 0 : -1" @click="mode = 'note'"><i class="ti ti-lock text-[14px]"></i>یادداشت داخلی</button>
+                  </div>
+                  <div x-data="dropdown" class="relative ms-auto" @click.outside="close()" @keydown.escape.stop="close(true)">
+                    <button type="button" x-ref="trigger" class="btn btn-ghost btn-sm" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu">
+                      <i class="ti ti-message-bolt text-[16px]"></i>پاسخ‌های آماده<i class="ti ti-chevron-up text-[13px] text-subtle"></i>
+                    </button>
+                    <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.top-end.offset.6="$refs.trigger" class="floating w-80 max-w-[calc(100vw-2rem)]" role="menu" aria-label="پاسخ‌های آماده" @keydown="menuKeys($event)">
+                      <p class="menu-label">برای درج در پیام انتخاب کنید</p>
+                      <template x-for="c in canned" :key="c.title">
+                        <button type="button" class="menu-item block" role="menuitem" @click="useCanned(c); close()">
+                          <span class="block font-medium" x-text="c.title"></span>
+                          <span class="mt-0.5 block truncate text-[11.5px] text-muted" x-text="c.text"></span>
+                        </button>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+                <label for="reply" class="sr-only" x-text="mode === 'note' ? 'متن یادداشت داخلی' : 'متن پاسخ'"></label>
+                <textarea id="reply" x-ref="reply" x-model="draft" rows="3" class="textarea min-h-20 resize-y" :class="mode === 'note' && 'border-warning/50 focus:border-warning focus:ring-warning/15'"
+                          :placeholder="mode === 'note' ? 'این یادداشت فقط برای همکاران پشتیبانی دیده می‌شود…' : 'پاسخ خود را برای ' + current.customer.name + ' بنویسید…'"
+                          @keydown.ctrl.enter.prevent="send()" @keydown.meta.enter.prevent="send()"></textarea>
+                <div x-show="files.length" class="mt-2 flex flex-wrap gap-1.5">
+                  <template x-for="(f, i) in files" :key="f.name + i">
+                    <span class="chip"><i class="ti ti-paperclip text-[13px] text-muted"></i><span class="max-w-40 truncate" dir="ltr" x-text="f.name"></span>
+                      <button type="button" class="chip-remove" @click="files.splice(i, 1)" :aria-label="'حذف پیوست ' + f.name"><i class="ti ti-x text-[12px]"></i></button>
+                    </span>
+                  </template>
+                </div>
+                <div class="mt-2.5 flex items-center gap-2">
+                  <input type="file" multiple class="sr-only" x-ref="file" @change="addFiles($event)" aria-label="افزودن پیوست">
+                  <button type="button" class="icon-btn size-8" @click="$refs.file.click()" aria-label="پیوست فایل" data-tip="پیوست"><i class="ti ti-paperclip text-[18px]"></i></button>
+                  <span class="hidden text-[11.5px] text-subtle sm:inline"><span dir="ltr" class="inline-flex items-center gap-1 align-middle"><kbd class="kbd" x-text="modKey"></kbd>+<kbd class="kbd">Enter</kbd></span> برای ارسال</span>
+                  <button type="submit" class="btn ms-auto" :class="mode === 'note' ? 'btn-secondary' : 'btn-primary'" :disabled="sending || (!draft.trim() && !files.length)">
+                    <i class="ti text-[17px]" :class="sending ? 'ti-loader-2 animate-spin' : (mode === 'note' ? 'ti-note' : 'ti-send')"></i>
+                    <span x-text="mode === 'note' ? 'ثبت یادداشت' : 'ارسال پاسخ'"></span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </template>
+        </div>
+
+        <!-- Metadata sidebar (2xl and up) -->
+        <aside class="hidden min-h-0 overflow-y-auto border-s border-line 2xl:block" aria-label="اطلاعات تیکت">
+          <template x-if="current"><div class="p-5" data-meta-slot="side"></div></template>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ticket metadata markup, shared by the sidebar and the inline panel -->
+  <template id="meta-tpl">
+    <div class="space-y-5">
+      <div class="flex items-center gap-3">
+        <span class="avatar avatar-lg" :class="avatarTone(current.customer.name)" x-text="initial(current.customer.name)"></span>
+        <div class="min-w-0">
+          <a href="customer.html" class="block truncate text-[14px] font-semibold hover:text-primary" x-text="current.customer.name"></a>
+          <p class="text-[12px] text-muted"><span x-text="current.customer.city"></span> · <span class="tabular-nums" x-text="current.customer.orders"></span> سفارش</p>
+        </div>
+      </div>
+      <dl class="dl">
+        <div><dt>ایمیل</dt><dd class="truncate" dir="ltr" x-text="current.customer.email"></dd></div>
+        <div><dt>تلفن</dt><dd class="tabular-nums" dir="ltr" x-text="current.customer.phone"></dd></div>
+        <div><dt>کانال</dt><dd x-text="current.channel"></dd></div>
+        <div><dt>ایجاد</dt><dd class="tabular-nums" x-text="current.created"></dd></div>
+        <div x-show="current.order"><dt>سفارش مرتبط</dt><dd><a href="order.html" class="link tabular-nums" dir="ltr" x-text="'#' + current.order"></a></dd></div>
+      </dl>
+      <div>
+        <label class="label" :for="'pri-' + slot">اولویت</label>
+        <select :id="'pri-' + slot" class="input input-sm select" x-model="current.priority" @change="notify('success', 'اولویت تغییر کرد', 'اولویت تیکت «' + priorityOf(current.priority).label + '» شد.')">
+          <template x-for="p in priorities" :key="p.id"><option :value="p.id" x-text="p.label" :selected="p.id === current.priority"></option></template>
+        </select>
+      </div>
+      <div>
+        <label class="label" :for="'asg-' + slot">کارشناس مسئول</label>
+        <select :id="'asg-' + slot" class="input input-sm select" x-model="current.assignee">
+          <template x-for="a in agents" :key="a"><option :value="a" x-text="a" :selected="a === current.assignee"></option></template>
+        </select>
+      </div>
+      <div>
+        <p class="label">برچسب‌ها</p>
+        <div class="flex flex-wrap gap-1.5">
+          <template x-for="tag in current.tags" :key="tag"><span class="badge badge-muted" x-text="tag"></span></template>
+        </div>
+      </div>
+      <div class="rounded-lg border border-line bg-canvas/60 p-3 text-[12px] leading-6 text-muted">
+        <p class="mb-1 flex items-center gap-1.5 font-medium text-fg"><i class="ti ti-clock-hour-4 text-[15px]"></i>زمان پاسخ‌گویی</p>
+        اولین پاسخ در <span class="font-semibold tabular-nums text-fg" x-text="current.firstResponse"></span> دقیقه ارسال شد.
+      </div>
+    </div>
+  </template>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* Reuse one metadata template in two slots (2xl sidebar + inline panel), before Alpine starts.
+       Both slots live inside <template x-if> contents, so search those fragments too. */
+    (function mountMeta() {
+      const tpl = document.getElementById('meta-tpl').innerHTML;
+      const fill = (root) => {
+        root.querySelectorAll('[data-meta-slot]').forEach((el) => { el.innerHTML = `<div x-data="{ slot: '${el.dataset.metaSlot}' }">${tpl}</div>`; });
+        root.querySelectorAll('template').forEach((t) => fill(t.content));
+      };
+      fill(document);
+    })();
+
+    const STATUSES = [
+      { id: 'open', label: 'باز', cls: 'badge-info', dot: 'bg-info' },
+      { id: 'pending', label: 'در انتظار مشتری', cls: 'badge-warning', dot: 'bg-warning' },
+      { id: 'solved', label: 'حل‌شده', cls: 'badge-success', dot: 'bg-success' },
+      { id: 'closed', label: 'بسته', cls: 'badge-muted', dot: 'bg-subtle' },
+    ];
+    const PRIORITIES = [
+      { id: 'urgent', label: 'فوری', cls: 'badge-danger', icon: 'urgent' },
+      { id: 'high', label: 'بالا', cls: 'badge-warning', icon: 'arrow-up' },
+      { id: 'normal', label: 'معمولی', cls: 'badge-primary', icon: 'minus' },
+      { id: 'low', label: 'پایین', cls: 'badge-muted', icon: 'arrow-down' },
+    ];
+    const ME = 'علی رضایی';
+
+    const msg = (id, from, author, time, text, attachments) => ({ id, from, author, time, text, attachments });
+    const TICKETS = [
+      { id: 'TK-2041', subject: 'دسته‌ی بازی بعد از دو روز خاموش می‌شود', customer: { name: 'سارا محمدی', email: 'sara.mohammadi@example.com', phone: '0912 345 6789', city: 'تهران', orders: 7 },
+        status: 'open', priority: 'urgent', category: 'خرابی کالا', channel: 'وب‌سایت', created: '1405/09/11', updated: '12 دقیقه پیش', unread: true, assignee: ME, order: 'PS-10482', tags: ['گارانتی', 'دسته‌ی بازی'], firstResponse: 9,
+        messages: [
+          msg(1, 'customer', 'سارا محمدی', 'امروز، 09:12', 'سلام، دسته‌ی بازی بی‌سیمی که هفته‌ی پیش خریدم بعد از دو روز دیگر روشن نمی‌شود. با کابل اصلی هم شارژ کردم ولی چراغش روشن نمی‌شود.', [{ name: 'controller-photo.jpg', size: '1.2 MB' }]),
+          msg(2, 'agent', 'علی رضایی', 'امروز، 09:21', 'سلام خانم محمدی، از اینکه خبر دادید ممنونیم. لطفاً یک بار دکمه‌ی ریست پشت دسته را با سوزن ده ثانیه نگه دارید و دوباره شارژ کنید. نتیجه را برایمان بنویسید.'),
+          msg(3, 'note', 'پویا شریفی', 'امروز، 09:40', 'این مدل در همین هفته دو مورد مشابه داشته. اگر ریست جواب نداد، بدون بررسی بیشتر تعویض شود.'),
+          msg(4, 'customer', 'سارا محمدی', 'امروز، 10:02', 'ریست کردم ولی باز هم روشن نشد. فاکتور خرید را هم پیوست کردم.', [{ name: 'invoice-PS-10482.pdf', size: '240 KB' }]),
+        ] },
+      { id: 'TK-2040', subject: 'کد گیفت کارت فعال نمی‌شود', customer: { name: 'امیرحسین کریمی', email: 'amir.karimi@example.com', phone: '0935 112 4471', city: 'اصفهان', orders: 3 },
+        status: 'open', priority: 'high', category: 'گیفت کارت', channel: 'پیامک', created: '1405/09/11', updated: '40 دقیقه پیش', unread: true, assignee: ME, order: 'PS-10481', tags: ['گیفت کارت'], firstResponse: 14,
+        messages: [
+          msg(1, 'customer', 'امیرحسین کریمی', 'امروز، 08:30', 'کد گیفت کارتی که برایم پیامک شد موقع وارد کردن خطای «کد نامعتبر» می‌دهد.'),
+        ] },
+      { id: 'TK-2039', subject: 'زمان ارسال سفارش به رشت', customer: { name: 'مریم صادقی', email: 'maryam.sadeghi@example.com', phone: '0911 908 2235', city: 'رشت', orders: 12 },
+        status: 'pending', priority: 'normal', category: 'ارسال', channel: 'وب‌سایت', created: '1405/09/10', updated: 'دیروز، 18:20', unread: false, assignee: 'نگار احمدی', order: 'PS-10476', tags: ['ارسال'], firstResponse: 22,
+        messages: [
+          msg(1, 'customer', 'مریم صادقی', 'دیروز، 16:05', 'سفارشم کی به رشت می‌رسد؟ تا آخر هفته لازمش دارم.'),
+          msg(2, 'agent', 'نگار احمدی', 'دیروز، 18:20', 'سلام، سفارش شما امروز تحویل پست پیشتاز شد و معمولاً دو روز کاری بعد می‌رسد. کد رهگیری را هم پیامک کردیم.'),
+        ] },
+      { id: 'TK-2038', subject: 'درخواست مرجوعی هدست به دلیل ناسازگاری', customer: { name: 'رضا قاسمی', email: 'reza.ghasemi@example.com', phone: '0917 443 0021', city: 'کرمان', orders: 2 },
+        status: 'open', priority: 'normal', category: 'مرجوعی', channel: 'ایمیل', created: '1405/09/09', updated: 'دیروز، 11:47', unread: false, assignee: 'نگار احمدی', order: 'PS-10473', tags: ['مرجوعی', 'هدست'], firstResponse: 35,
+        messages: [
+          msg(1, 'customer', 'رضا قاسمی', '1405/09/09، 13:30', 'هدست با کنسول من سازگار نیست و میکروفونش کار نمی‌کند. امکان مرجوع کردن هست؟'),
+          msg(2, 'agent', 'نگار احمدی', 'دیروز، 11:47', 'بله، تا هفت روز پس از تحویل امکان مرجوعی دارید. لطفاً کالا را با جعبه‌ی اصلی بسته‌بندی کنید.'),
+        ] },
+      { id: 'TK-2037', subject: 'فاکتور رسمی برای خرید سازمانی', customer: { name: 'حسین جعفری', email: 'h.jafari@example.com', phone: '0912 778 9054', city: 'قم', orders: 21 },
+        status: 'solved', priority: 'low', category: 'مالی', channel: 'ایمیل', created: '1405/09/08', updated: '1405/09/09', unread: false, assignee: ME, order: 'PS-10475', tags: ['فاکتور', 'سازمانی'], firstResponse: 48,
+        messages: [
+          msg(1, 'customer', 'حسین جعفری', '1405/09/08، 10:10', 'برای خرید اخیرمان فاکتور رسمی با نام شرکت لازم داریم.'),
+          msg(2, 'agent', 'علی رضایی', '1405/09/09، 09:00', 'فاکتور رسمی صادر و پیوست شد.', [{ name: 'official-invoice.pdf', size: '310 KB' }]),
+        ] },
+      { id: 'TK-2036', subject: 'تخفیف یلدا روی باندل کنسول اعمال نشد', customer: { name: 'زهرا موسوی', email: 'z.mousavi@example.com', phone: '0916 220 1180', city: 'اهواز', orders: 5 },
+        status: 'pending', priority: 'high', category: 'تخفیف', channel: 'وب‌سایت', created: '1405/09/08', updated: '1405/09/09', unread: false, assignee: 'پویا شریفی', order: 'PS-10474', tags: ['کد تخفیف'], firstResponse: 18,
+        messages: [
+          msg(1, 'customer', 'زهرا موسوی', '1405/09/08، 21:00', 'کد YALDA30 را زدم ولی روی باندل کنسول تخفیفی اعمال نشد.'),
+          msg(2, 'agent', 'پویا شریفی', '1405/09/09، 10:15', 'این کد فقط روی بازی‌ها و لوازم جانبی فعال است. برای باندل‌ها کد جداگانه‌ای فرستادیم.'),
+        ] },
+      { id: 'TK-2035', subject: 'تشکر بابت بسته‌بندی', customer: { name: 'الهام کاظمی', email: 'elham.kazemi@example.com', phone: '0913 556 7701', city: 'یزد', orders: 9 },
+        status: 'closed', priority: 'low', category: 'سایر', channel: 'وب‌سایت', created: '1405/09/05', updated: '1405/09/06', unread: false, assignee: 'نگار احمدی', order: '', tags: ['بازخورد'], firstResponse: 60,
+        messages: [msg(1, 'customer', 'الهام کاظمی', '1405/09/05، 17:45', 'بسته‌بندی خیلی خوب بود، ممنون از تیم شما.')] },
+    ];
+
+    function ticketsPage() {
+      return {
+        tickets: TICKETS,
+        statuses: STATUSES,
+        priorities: PRIORITIES,
+        agents: [ME, 'نگار احمدی', 'پویا شریفی'],
+        statusTabs: [{ id: 'all', label: 'همه' }, { id: 'open', label: 'باز' }, { id: 'pending', label: 'در انتظار' }, { id: 'solved', label: 'حل‌شده' }],
+        canned: [
+          { title: 'خوشامد و پیگیری', text: 'سلام، از تماس شما سپاسگزاریم. درخواستتان را بررسی می‌کنیم و تا چند ساعت آینده نتیجه را اطلاع می‌دهیم.' },
+          { title: 'راهنمای ریست دسته‌ی بازی', text: 'لطفاً دکمه‌ی ریست پشت دسته را با یک سوزن ده ثانیه نگه دارید، سپس دسته را با کابل به کنسول وصل کنید.' },
+          { title: 'شرایط مرجوعی', text: 'تا هفت روز پس از تحویل، در صورت سالم بودن جعبه و متعلقات، امکان مرجوعی کالا وجود دارد.' },
+          { title: 'ارسال کد رهگیری', text: 'سفارش شما ارسال شد و کد رهگیری پستی برایتان پیامک شده است.' },
+          { title: 'پایان گفت‌وگو', text: 'خوشحالیم که مشکل حل شد. اگر سؤال دیگری داشتید، در خدمت شما هستیم.' },
+        ],
+        q: '', status: 'all', priority: 'all', mineOnly: false,
+        current: null, showMeta: false,
+        mode: 'reply', draft: '', files: [], sending: false,
+        modKey: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl',
+
+        init() {
+          // Open the first ticket on desktop; on mobile start from the list.
+          if (window.matchMedia('(min-width: 1024px)').matches) this.openTicket(this.tickets[0]);
+        },
+        get stats() {
+          const open = this.tickets.filter((t) => t.status === 'open').length;
+          const pending = this.tickets.filter((t) => t.status === 'pending').length;
+          return [
+            { label: 'تیکت‌های باز', value: open, unit: 'تیکت', icon: 'inbox', tone: 'info' },
+            { label: 'در انتظار مشتری', value: pending, unit: 'تیکت', icon: 'hourglass', tone: 'warning' },
+            { label: 'میانگین پاسخ', value: '24', unit: 'دقیقه', icon: 'clock-bolt', tone: 'primary' },
+            { label: 'رضایت مشتریان', value: '94%', unit: '', icon: 'mood-happy', tone: 'success' },
+          ];
+        },
+        get filtered() {
+          const q = norm(this.q.trim());
+          return this.tickets.filter((t) =>
+            (this.status === 'all' || t.status === this.status) &&
+            (this.priority === 'all' || t.priority === this.priority) &&
+            (!this.mineOnly || t.assignee === ME) &&
+            (!q || norm(t.id + ' ' + t.subject + ' ' + t.customer.name).includes(q)));
+        },
+        countStatus(id) { return id === 'all' ? this.tickets.length : this.tickets.filter((t) => t.status === id).length; },
+        statusOf(id) { return this.statuses.find((s) => s.id === id); },
+        priorityOf(id) { return this.priorities.find((p) => p.id === id); },
+        lastMessage(t) { return t.messages[t.messages.length - 1]; },
+        resetFilters() { this.q = ''; this.status = 'all'; this.priority = 'all'; this.mineOnly = false; },
+
+        openTicket(t) {
+          this.current = t;
+          t.unread = false;
+          this.draft = ''; this.files = []; this.mode = 'reply';
+          this.scrollDown();
+          // Stacked layout: bring the conversation into view.
+          if (!window.matchMedia('(min-width: 1024px)').matches) this.$nextTick(() => this.$root.querySelector('[aria-label="صندوق تیکت‌ها"]').scrollIntoView({ block: 'start' }));
+        },
+        scrollDown() { this.$nextTick(() => { const el = this.$refs.thread; if (el) el.scrollTop = el.scrollHeight; }); },
+        setStatus(id) {
+          this.current.status = id;
+          notify('success', 'وضعیت تیکت تغییر کرد', 'وضعیت تیکت به «' + this.statusOf(id).label + '» تغییر کرد.');
+        },
+        useCanned(c) {
+          this.draft = this.draft.trim() ? this.draft.trim() + '\n' + c.text : c.text;
+          this.$nextTick(() => this.$refs.reply && this.$refs.reply.focus());
+        },
+        addFiles(e) {
+          [...e.target.files].forEach((f) => this.files.push({ name: f.name, size: (f.size / 1024 > 1024 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') }));
+          e.target.value = '';
+        },
+        async send() {
+          if (this.sending || (!this.draft.trim() && !this.files.length)) return;
+          this.sending = true;
+          await sleep(600);
+          const note = this.mode === 'note';
+          this.current.messages.push({ id: Date.now(), from: note ? 'note' : 'agent', author: ME, time: 'همین حالا', text: this.draft.trim() || 'فایل پیوست شد.', attachments: this.files.slice() });
+          this.current.updated = 'همین حالا';
+          if (!note && this.current.status === 'open') this.current.status = 'pending';
+          this.draft = ''; this.files = []; this.sending = false;
+          this.scrollDown();
+          notify('success', note ? 'یادداشت ثبت شد' : 'پاسخ ارسال شد', note ? 'یادداشت فقط برای تیم پشتیبانی قابل مشاهده است.' : 'پاسخ شما برای ' + this.current.customer.name + ' ارسال شد.');
+        },
+        exportCSV() {
+          Arman.downloadCSV('tickets.csv', [['شماره', 'موضوع', 'مشتری', 'وضعیت', 'اولویت', 'کارشناس'],
+            ...this.filtered.map((t) => [t.id, t.subject, t.customer.name, this.statusOf(t.status).label, this.priorityOf(t.priority).label, t.assignee])]);
+          notify('success', 'خروجی آماده شد', 'فایل CSV فهرست تیکت‌ها دانلود شد.');
+        },
+      };
+    }
+  </script>
+</body>
+</html>

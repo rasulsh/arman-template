@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نقش‌ها و دسترسی‌ها · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="roles">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="rolesPage()">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">نقش‌ها و دسترسی‌ها</h1>
+          <p class="page-sub">تعیین کنید هر عضو تیم به کدام بخش‌های پنل دسترسی داشته باشد و چه کارهایی انجام دهد.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="tab = 'admins'; $nextTick(() => $dispatch('invite-admin'))">
+            <i class="ti ti-user-plus text-[17px] text-muted"></i>دعوت مدیر
+          </button>
+          <button type="button" class="btn btn-primary" @click="openDrawer()">
+            <i class="ti ti-plus text-[17px]"></i>نقش جدید
+          </button>
+        </div>
+      </section>
+
+      <!-- Summary -->
+      <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="خلاصه">
+        <template x-for="s in summary" :key="s.label">
+          <div class="card flex items-center gap-4 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="tones[s.tone].soft"><i class="ti text-[20px]" :class="'ti-' + s.icon"></i></span>
+            <div class="min-w-0">
+              <p class="text-[12.5px] text-muted" x-text="s.label"></p>
+              <p class="mt-1 text-[20px] font-bold leading-none tabular-nums" x-text="s.value"></p>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- Tabs -->
+      <div class="tabs" role="tablist" aria-label="بخش‌های دسترسی" @keydown="tabKeys($event)">
+        <button type="button" role="tab" id="tab-roles" class="tab" :aria-selected="String(tab === 'roles')" :tabindex="tab === 'roles' ? 0 : -1" aria-controls="panel-roles" @click="tab = 'roles'">
+          <i class="ti ti-shield-lock me-1 text-[16px]"></i>نقش‌ها و مجوزها
+        </button>
+        <button type="button" role="tab" id="tab-admins" class="tab" :aria-selected="String(tab === 'admins')" :tabindex="tab === 'admins' ? 0 : -1" aria-controls="panel-admins" @click="tab = 'admins'">
+          <i class="ti ti-users me-1 text-[16px]"></i>مدیران <span class="badge badge-muted ms-1 tabular-nums" x-text="admins.length"></span>
+        </button>
+        <button type="button" role="tab" id="tab-audit" class="tab" :aria-selected="String(tab === 'audit')" :tabindex="tab === 'audit' ? 0 : -1" aria-controls="panel-audit" @click="tab = 'audit'">
+          <i class="ti ti-history me-1 text-[16px]"></i>گزارش فعالیت‌ها
+        </button>
+      </div>
+
+      <!-- ================= Roles & permission matrix ================= -->
+      <section id="panel-roles" role="tabpanel" aria-labelledby="tab-roles" x-show="tab === 'roles'" class="grid gap-6 xl:grid-cols-12">
+
+        <!-- Role list -->
+        <div class="card xl:col-span-4">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">نقش‌ها</h2>
+              <p class="card-sub"><span class="tabular-nums" x-text="roles.length"></span> نقش تعریف شده است</p>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" @click="openDrawer()"><i class="ti ti-plus text-[16px]"></i>افزودن</button>
+          </div>
+          <ul class="space-y-1 p-2" role="listbox" aria-label="انتخاب نقش">
+            <template x-for="r in roles" :key="r.id">
+              <li class="group relative flex items-center gap-1 rounded-lg transition" :class="selectedId === r.id ? 'bg-primary/[.07] ring-1 ring-primary/25' : 'hover:bg-fg/[.035]'">
+                <button type="button" role="option" :aria-selected="String(selectedId === r.id)" class="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-primary/40" @click="selectRole(r.id)">
+                  <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="tones[r.tone].soft"><i class="ti text-[19px]" :class="'ti-' + r.icon"></i></span>
+                  <span class="min-w-0 flex-1">
+                    <span class="flex items-center gap-2">
+                      <span class="truncate text-[13.5px] font-semibold" x-text="r.name"></span>
+                      <i x-show="r.locked" class="ti ti-lock text-[14px] text-subtle" aria-label="نقش سیستمی"></i>
+                      <span x-show="r.isDefault" class="badge badge-muted">پیش‌فرض</span>
+                    </span>
+                    <span class="mt-0.5 block truncate text-[12px] text-muted" x-text="r.desc"></span>
+                    <span class="mt-1.5 flex items-center gap-3 text-[11.5px] text-subtle">
+                      <span class="flex items-center gap-1"><i class="ti ti-user text-[13px]"></i><span class="tabular-nums" x-text="usersOf(r.id)"></span> کاربر</span>
+                      <span class="flex items-center gap-1"><i class="ti ti-key text-[13px]"></i><span class="tabular-nums" x-text="grantedCount(r.id)"></span> مجوز</span>
+                    </span>
+                  </span>
+                </button>
+                <div x-data="dropdown" class="relative pe-1" @keydown.escape.stop="close(true)" @click.outside="close()">
+                  <button type="button" x-ref="trigger" class="icon-btn size-8" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu" :aria-label="'عملیات نقش ' + r.name">
+                    <i class="ti ti-dots-vertical text-[17px]"></i>
+                  </button>
+                  <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-48" role="menu" @keydown="menuKeys($event)">
+                    <button type="button" class="menu-item" role="menuitem" @click="close(); openDrawer(r)" :disabled="!!r.locked" :class="r.locked && 'opacity-50'"><i class="ti ti-edit text-[17px] text-muted"></i>ویرایش نقش</button>
+                    <button type="button" class="menu-item" role="menuitem" @click="close(); duplicateRole(r)"><i class="ti ti-copy text-[17px] text-muted"></i>ساخت نسخه‌ی مشابه</button>
+                    <button type="button" class="menu-item" role="menuitem" @click="close(); setDefault(r)" :disabled="!!(r.isDefault || r.locked)" :class="(r.isDefault || r.locked) && 'opacity-50'"><i class="ti ti-star text-[17px] text-muted"></i>نقش پیش‌فرض کاربران جدید</button>
+                    <div class="menu-sep"></div>
+                    <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="close(); deleteRole(r)" :disabled="!!r.locked" :class="r.locked && 'opacity-50'"><i class="ti ti-trash text-[17px]"></i>حذف نقش</button>
+                  </div>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </div>
+
+        <!-- Permission matrix -->
+        <div class="card min-w-0 xl:col-span-8">
+          <div class="card-header-bordered">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-lg" :class="tones[role.tone].soft"><i class="ti text-[19px]" :class="'ti-' + role.icon"></i></span>
+              <div class="min-w-0">
+                <h2 class="card-title">مجوزهای نقش «<span x-text="role.name"></span>»</h2>
+                <p class="card-sub">
+                  <span class="tabular-nums" x-text="grantedCount(role.id)"></span> از <span class="tabular-nums" x-text="totalCells"></span> مجوز فعال است
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span x-show="dirty" x-cloak class="badge badge-warning badge-dot">تغییرات ذخیره نشده</span>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty || !!role.locked" @click="resetPerms()">بازنشانی</button>
+            </div>
+          </div>
+
+          <div x-show="role.locked" x-cloak class="alert alert-info m-5 mb-0">
+            <i class="ti ti-lock text-[20px] text-info"></i>
+            <div class="flex-1">
+              <p class="alert-title text-info">نقش سیستمی</p>
+              <p class="alert-body">نقش «مدیر کل» همیشه به همه‌ی بخش‌ها دسترسی کامل دارد و مجوزهای آن قابل تغییر نیست.</p>
+            </div>
+          </div>
+
+          <div class="mt-4 overflow-x-auto">
+            <table class="table min-w-[600px] sm:min-w-[680px] [&_tbody_tr:last-child_th]:border-b-0">
+              <caption class="sr-only">ماتریس مجوزهای نقش انتخاب‌شده</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="sticky start-0 z-10 w-[38%] bg-canvas">
+                    <label class="flex items-center gap-2.5">
+                      <input type="checkbox" class="check" :disabled="!!role.locked" :checked="allState === 'all'" x-effect="$el.indeterminate = allState === 'some'" @change="setAll($event.target.checked)" aria-label="انتخاب همه‌ی مجوزها">
+                      <span>بخش</span>
+                    </label>
+                  </th>
+                  <template x-for="a in actions" :key="a.id">
+                    <th scope="col" class="text-center">
+                      <label class="inline-flex flex-col items-center gap-1.5">
+                        <span x-text="a.label"></span>
+                        <input type="checkbox" class="check" :disabled="!!role.locked" :checked="colState(a.id) === 'all'" x-effect="$el.indeterminate = colState(a.id) === 'some'" @change="setCol(a.id, $event.target.checked)" :aria-label="'انتخاب همه‌ی مجوزهای ' + a.label">
+                      </label>
+                    </th>
+                  </template>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="m in modules" :key="m.id">
+                  <tr>
+                    <th scope="row" class="sticky start-0 z-10 border-0 border-b border-line bg-surface px-4 py-3 text-[13px] font-normal text-fg">
+                      <label class="flex items-center gap-2.5">
+                        <input type="checkbox" class="check" :disabled="!!role.locked" :checked="rowState(m) === 'all'" x-effect="$el.indeterminate = rowState(m) === 'some'" @change="setRow(m, $event.target.checked)" :aria-label="'انتخاب همه‌ی مجوزهای ' + m.label">
+                        <span class="hidden size-8 sm:grid shrink-0 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[17px]" :class="'ti-' + m.icon"></i></span>
+                        <span class="min-w-0">
+                          <span class="block font-medium" x-text="m.label"></span>
+                          <span class="hidden text-[11.5px] text-subtle sm:block" x-text="m.hint"></span>
+                        </span>
+                      </label>
+                    </th>
+                    <template x-for="a in actions" :key="a.id">
+                      <td class="text-center">
+                        <template x-if="m.actions.includes(a.id)">
+                          <input type="checkbox" class="check mx-auto" :disabled="!!role.locked" :checked="has(m.id, a.id)" @change="setCell(m.id, a.id, $event.target.checked)" :aria-label="a.label + ' ' + m.label">
+                        </template>
+                        <template x-if="!m.actions.includes(a.id)">
+                          <span class="text-subtle" aria-label="کاربرد ندارد">–</span>
+                        </template>
+                      </td>
+                    </template>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card-footer">
+            <p class="me-auto flex items-center gap-1.5 text-[12px] text-subtle"><i class="ti ti-info-circle text-[15px]"></i>تغییر مجوزها از ورود بعدی کاربران این نقش اعمال می‌شود.</p>
+            <button type="button" class="btn btn-primary" :disabled="!dirty || saving || !!role.locked" @click="savePerms()">
+              <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>
+              <span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی مجوزها'"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Admins ================= -->
+      <section id="panel-admins" role="tabpanel" aria-labelledby="tab-admins" x-show="tab === 'admins'" x-cloak class="card min-w-0" x-data="adminsTable()" @invite-admin.window="openInvite()">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">مدیران پنل</h2>
+            <p class="card-sub">نقش هر مدیر را از همین جدول تغییر دهید.</p>
+          </div>
+          <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div class="relative w-full sm:w-60">
+              <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+              <input type="search" x-model.debounce.150ms="q" class="input h-9 ps-9" placeholder="جستجوی نام یا ایمیل" aria-label="جستجو در مدیران">
+            </div>
+            <select class="input select h-9 w-full sm:w-44" x-model="roleFilter" aria-label="فیلتر نقش">
+              <option value="">همه‌ی نقش‌ها</option>
+              <template x-for="r in roles" :key="r.id"><option :value="r.id" x-text="r.name"></option></template>
+            </select>
+            <button type="button" class="btn btn-primary h-9 w-full sm:w-auto" @click="openInvite()"><i class="ti ti-user-plus text-[17px]"></i>دعوت مدیر</button>
+          </div>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="table min-w-[760px]">
+            <thead>
+              <tr>
+                <th scope="col"><button type="button" class="th-sort" @click="sort('name')" :aria-sort="ariaSort('name')">مدیر <i class="ti text-[14px]" :class="sortIcon('name')"></i></button></th>
+                <th scope="col">نقش</th>
+                <th scope="col">وضعیت</th>
+                <th scope="col"><button type="button" class="th-sort" @click="sort('lastSeen')" :aria-sort="ariaSort('lastSeen')">آخرین ورود <i class="ti text-[14px]" :class="sortIcon('lastSeen')"></i></button></th>
+                <th scope="col">ورود دومرحله‌ای</th>
+                <th scope="col" class="w-12"><span class="sr-only">عملیات</span></th>
+              </tr>
+            </thead>
+            <tbody class="whitespace-nowrap">
+              <template x-for="a in paged" :key="a.id">
+                <tr>
+                  <td>
+                    <div class="flex items-center gap-3">
+                      <span class="avatar" :class="avatarTone(a.name)" x-text="initial(a.name)"></span>
+                      <div class="min-w-0">
+                        <p class="font-medium" x-text="a.name"></p>
+                        <p class="mt-0.5 text-[11.5px] text-subtle"><span dir="ltr" x-text="a.email"></span></p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <select class="input input-sm select w-44" x-model="a.role" @change="assign(a)" :disabled="a.id === 1" :aria-label="'نقش ' + a.name">
+                      <template x-for="r in roles" :key="r.id"><option :value="r.id" x-text="r.name" :selected="r.id === a.role"></option></template>
+                    </select>
+                  </td>
+                  <td>
+                    <span class="badge badge-dot" :class="statusMap[a.status].cls" x-text="statusMap[a.status].label"></span>
+                  </td>
+                  <td class="text-muted">
+                    <template x-if="a.lastSeen"><span><span class="tabular-nums" dir="ltr" x-text="a.lastSeen.split(' ')[0]"></span><span class="mx-1 text-line-strong">·</span><span class="tabular-nums" x-text="a.lastSeen.split(' ')[1]"></span></span></template>
+                    <template x-if="!a.lastSeen"><span class="text-subtle">هنوز وارد نشده</span></template>
+                  </td>
+                  <td>
+                    <span class="flex items-center gap-1.5 text-[12.5px]" :class="a.mfa ? 'text-success' : 'text-subtle'">
+                      <i class="ti text-[16px]" :class="a.mfa ? 'ti-shield-check' : 'ti-shield-off'"></i><span x-text="a.mfa ? 'فعال' : 'غیرفعال'"></span>
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <div x-data="dropdown" class="relative inline-block" @keydown.escape.stop="close(true)" @click.outside="close()">
+                      <button type="button" x-ref="trigger" class="icon-btn size-8" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu" :aria-label="'عملیات ' + a.name"><i class="ti ti-dots-vertical text-[17px]"></i></button>
+                      <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-52" role="menu" @keydown="menuKeys($event)">
+                        <button type="button" class="menu-item" role="menuitem" x-show="a.status === 'invited'" @click="close(); resend(a)"><i class="ti ti-mail-forward text-[17px] text-muted"></i>ارسال دوباره‌ی دعوت‌نامه</button>
+                        <button type="button" class="menu-item" role="menuitem" @click="close(); toggleSuspend(a)" :disabled="a.id === 1"><i class="ti text-[17px] text-muted" :class="a.status === 'suspended' ? 'ti-player-play' : 'ti-player-pause'"></i><span x-text="a.status === 'suspended' ? 'فعال‌سازی دوباره' : 'تعلیق موقت'"></span></button>
+                        <button type="button" class="menu-item" role="menuitem" @click="close(); resetMfa(a)"><i class="ti ti-refresh text-[17px] text-muted"></i>بازنشانی ورود دومرحله‌ای</button>
+                        <div class="menu-sep"></div>
+                        <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="close(); removeAdmin(a)" :disabled="a.id === 1"><i class="ti ti-user-minus text-[17px]"></i>حذف از تیم</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+              <tr x-show="!total" x-cloak>
+                <td colspan="6">
+                  <div class="empty py-10">
+                    <span class="empty-icon"><i class="ti ti-user-search"></i></span>
+                    <p class="empty-title">مدیری پیدا نشد</p>
+                    <p class="empty-text">عبارت جستجو یا فیلتر نقش را تغییر دهید.</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="border-t border-line" data-ui="pagination" data-noun="مدیر"></div>
+
+        <!-- Invite modal -->
+        <div x-show="invite.open" x-cloak class="overlay" @keydown.escape="invite.open = false">
+          <div x-show="invite.open" x-transition.opacity class="overlay-backdrop" @click="invite.open = false"></div>
+          <div x-show="invite.open" x-trap.noscroll.inert="invite.open"
+               x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+               class="modal" role="dialog" aria-modal="true" aria-labelledby="inv-title">
+            <div class="modal-header">
+              <div class="flex gap-3">
+                <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-user-plus text-[21px]"></i></span>
+                <div>
+                  <h2 id="inv-title" class="modal-title">دعوت مدیر جدید</h2>
+                  <p class="mt-0.5 text-[12.5px] text-muted">لینک فعال‌سازی حساب به ایمیل او ارسال می‌شود.</p>
+                </div>
+              </div>
+              <button type="button" class="icon-btn size-8" @click="invite.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+            </div>
+            <form class="modal-body space-y-4" @submit.prevent="sendInvite()" novalidate id="invite-form">
+              <div>
+                <label class="label label-required" for="inv-name">نام و نام خانوادگی</label>
+                <input id="inv-name" class="input" x-model.trim="invite.name" :class="invite.errors.name && 'is-invalid'" placeholder="مثلاً کاوه مرادی">
+                <p x-show="invite.errors.name" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="invite.errors.name"></span></p>
+              </div>
+              <div>
+                <label class="label label-required" for="inv-email">ایمیل</label>
+                <input id="inv-email" type="email" dir="ltr" class="input text-left" x-model.trim="invite.email" :class="invite.errors.email && 'is-invalid'" placeholder="name@example.com">
+                <p x-show="invite.errors.email" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="invite.errors.email"></span></p>
+              </div>
+              <div>
+                <label class="label" for="inv-role">نقش</label>
+                <select id="inv-role" class="input select" x-model="invite.role">
+                  <template x-for="r in roles" :key="r.id"><option :value="r.id" x-text="r.name" :selected="r.id === invite.role"></option></template>
+                </select>
+              </div>
+              <label class="flex items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" x-model="invite.mfa">ورود دومرحله‌ای برای این مدیر اجباری باشد</label>
+            </form>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" @click="invite.open = false">انصراف</button>
+              <button type="submit" form="invite-form" class="btn btn-primary" :disabled="invite.sending">
+                <i class="ti text-[17px]" :class="invite.sending ? 'ti-loader-2 animate-spin' : 'ti-send'"></i>
+                <span x-text="invite.sending ? 'در حال ارسال…' : 'ارسال دعوت‌نامه'"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Audit log ================= -->
+      <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" x-show="tab === 'audit'" x-cloak class="card min-w-0" x-data="auditLog()">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">گزارش فعالیت‌ها</h2>
+            <p class="card-sub">همه‌ی تغییرات مهمی که مدیران در پنل انجام داده‌اند.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" @click="exportCsv()"><i class="ti ti-download text-[16px] text-muted"></i>خروجی CSV</button>
+        </div>
+
+        <div class="grid gap-3 px-5 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="relative">
+            <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+            <input type="search" x-model.debounce.150ms="q" class="input ps-9" placeholder="جستجو در شرح یا آدرس IP" aria-label="جستجو در گزارش">
+          </div>
+          <select class="input select" x-model="type" aria-label="نوع رویداد">
+            <option value="">همه‌ی رویدادها</option>
+            <template x-for="(t, k) in types" :key="k"><option :value="k" x-text="t.label"></option></template>
+          </select>
+          <select class="input select" x-model="user" aria-label="مدیر">
+            <option value="">همه‌ی مدیران</option>
+            <template x-for="n in users" :key="n"><option :value="n" x-text="n"></option></template>
+          </select>
+          <div x-data="datePicker({ range: true, placeholder: 'بازه‌ی تاریخ' })" x-model="dates" data-ui="datepicker" aria-label="بازه‌ی تاریخ"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 px-5 pt-3" x-show="activeFilters.length" x-cloak>
+          <template x-for="f in activeFilters" :key="f.key">
+            <span class="chip"><span x-text="f.label"></span>
+              <button type="button" class="chip-remove" @click="clearFilter(f.key)" :aria-label="'حذف فیلتر ' + f.label"><i class="ti ti-x text-[12px]"></i></button>
+            </span>
+          </template>
+          <button type="button" class="link text-[12.5px]" @click="clearAll()">پاک کردن همه</button>
+        </div>
+
+        <ol class="px-5 py-5" aria-label="رویدادها">
+          <template x-for="(e, i) in paged" :key="e.id">
+            <li class="flex gap-3.5">
+              <div class="flex flex-col items-center">
+                <span class="grid size-8 shrink-0 place-items-center rounded-full" :class="tones[types[e.type].tone].soft"><i class="ti text-[16px]" :class="'ti-' + types[e.type].icon"></i></span>
+                <span x-show="i < paged.length - 1" class="my-1 w-px flex-1 bg-line"></span>
+              </div>
+              <div class="min-w-0 flex-1 pb-5" :class="i === paged.length - 1 && 'pb-0'">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p class="text-[13px] font-semibold" x-text="e.user"></p>
+                  <span class="badge" :class="tones[types[e.type].tone].badge" x-text="types[e.type].label"></span>
+                </div>
+                <p class="mt-1 text-[13px] leading-6 text-muted" x-text="e.text"></p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-subtle">
+                  <span class="flex items-center gap-1"><i class="ti ti-calendar text-[13px]"></i><span class="tabular-nums" dir="ltr" x-text="e.date"></span><span class="tabular-nums" x-text="e.time"></span></span>
+                  <span class="flex items-center gap-1"><i class="ti ti-world text-[13px]"></i><span class="tabular-nums" dir="ltr" x-text="e.ip"></span></span>
+                </p>
+              </div>
+            </li>
+          </template>
+          <li x-show="!total" x-cloak>
+            <div class="empty py-10">
+              <span class="empty-icon"><i class="ti ti-history-off"></i></span>
+              <p class="empty-title">رویدادی با این فیلترها نیست</p>
+              <p class="empty-text">بازه‌ی تاریخ را بزرگ‌تر کنید یا فیلترها را پاک کنید.</p>
+              <button type="button" class="btn btn-secondary btn-sm mt-4" @click="clearAll()">پاک کردن فیلترها</button>
+            </div>
+          </li>
+        </ol>
+        <div class="border-t border-line" data-ui="pagination" data-noun="رویداد"></div>
+      </section>
+
+      <!-- ================= Role drawer ================= -->
+      <div x-show="drawer.open" x-cloak class="drawer-wrap" @keydown.escape="closeDrawer()">
+        <div x-show="drawer.open" x-transition.opacity class="overlay-backdrop" @click="closeDrawer()"></div>
+        <div x-show="drawer.open" x-trap.noscroll.inert="drawer.open"
+             x-transition:enter="transition ease-out duration-250" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full"
+             class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="drawer-title" class="modal-title" x-text="drawer.editId ? 'ویرایش نقش' : 'ایجاد نقش جدید'"></h2>
+              <p class="mt-0.5 text-[12.5px] text-muted">نام، توضیح و مجوزهای اولیه‌ی نقش را تعیین کنید.</p>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="closeDrawer()" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+
+          <form id="role-form" class="modal-body space-y-5" @submit.prevent="saveRole()" novalidate>
+            <div>
+              <label class="label label-required" for="rf-name">نام نقش</label>
+              <input id="rf-name" class="input" @input="errors.name = ''" x-model.trim="form.name" :class="errors.name && 'is-invalid'" maxlength="40" placeholder="مثلاً کارشناس انبار" :aria-invalid="String(!!errors.name)" aria-describedby="rf-name-help">
+              <p x-show="errors.name" class="help-error" id="rf-name-help"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.name"></span></p>
+            </div>
+            <div>
+              <label class="label" for="rf-desc">توضیح کوتاه</label>
+              <textarea id="rf-desc" class="textarea" rows="3" maxlength="120" x-model="form.desc" placeholder="این نقش برای چه کسانی است؟"></textarea>
+              <p class="help flex justify-between"><span>در فهرست نقش‌ها نمایش داده می‌شود.</span><span class="tabular-nums" dir="ltr" x-text="form.desc.length + '/120'"></span></p>
+            </div>
+            <fieldset>
+              <legend class="label">رنگ و نماد</legend>
+              <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="رنگ نقش" @keydown="tabKeys($event)">
+                <template x-for="t in ['primary', 'info', 'success', 'warning', 'danger', 'muted']" :key="t">
+                  <button type="button" role="radio" :aria-checked="String(form.tone === t)" :tabindex="form.tone === t ? 0 : -1" @click="form.tone = t"
+                          class="grid size-10 place-items-center rounded-lg ring-offset-2 ring-offset-elevated transition" :class="[tones[t].soft, form.tone === t ? 'ring-2 ring-primary' : '']" :aria-label="'رنگ ' + toneNames[t]">
+                    <i class="ti text-[19px]" :class="'ti-' + form.icon"></i>
+                  </button>
+                </template>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="نماد نقش" @keydown="tabKeys($event)">
+                <template x-for="ic in icons" :key="ic">
+                  <button type="button" role="radio" :aria-checked="String(form.icon === ic)" :tabindex="form.icon === ic ? 0 : -1" @click="form.icon = ic"
+                          class="grid size-9 place-items-center rounded-lg border transition" :class="form.icon === ic ? 'border-primary bg-primary/10 text-primary' : 'border-line text-muted hover:text-fg'" :aria-label="'نماد ' + ic">
+                    <i class="ti text-[17px]" :class="'ti-' + ic"></i>
+                  </button>
+                </template>
+              </div>
+            </fieldset>
+            <div x-show="!drawer.editId">
+              <label class="label" for="rf-copy">مجوزهای اولیه</label>
+              <select id="rf-copy" class="input select" x-model="form.copyFrom">
+                <option value="">بدون مجوز (بعداً تنظیم می‌کنم)</option>
+                <template x-for="r in roles" :key="r.id"><option :value="r.id" x-text="'کپی از «' + r.name + '»'"></option></template>
+              </select>
+              <p class="help">بعد از ساخت نقش، مجوزها را در ماتریس دقیق‌تر تنظیم کنید.</p>
+            </div>
+            <div class="flex items-center justify-between gap-4 rounded-lg border border-line px-4 py-3">
+              <div>
+                <p class="text-[13px] font-medium" id="rf-default-label">نقش پیش‌فرض</p>
+                <p class="mt-0.5 text-[11.5px] text-muted">مدیران تازه‌دعوت‌شده به‌طور خودکار این نقش را می‌گیرند.</p>
+              </div>
+              <button type="button" role="switch" class="switch" :class="form.isDefault && 'is-on'" :aria-checked="String(form.isDefault)" aria-labelledby="rf-default-label" @click="form.isDefault = !form.isDefault"><span class="switch-knob"></span></button>
+            </div>
+          </form>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="closeDrawer()">انصراف</button>
+            <button type="submit" form="role-form" class="btn btn-primary" :disabled="drawer.saving">
+              <i class="ti text-[17px]" :class="drawer.saving ? 'ti-loader-2 animate-spin' : 'ti-check'"></i>
+              <span x-text="drawer.saving ? 'در حال ذخیره…' : (drawer.editId ? 'ذخیره‌ی تغییرات' : 'ایجاد نقش')"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Data ---------- */
+    const ACTIONS = [
+      { id: 'view', label: 'مشاهده' },
+      { id: 'create', label: 'ایجاد' },
+      { id: 'edit', label: 'ویرایش' },
+      { id: 'delete', label: 'حذف' },
+      { id: 'export', label: 'خروجی' },
+    ];
+    const ALL = ACTIONS.map((a) => a.id);
+    const MODULES = [
+      { id: 'dashboard', label: 'داشبورد', hint: 'شاخص‌ها و نمودارهای کلی', icon: 'layout-dashboard', actions: ['view', 'export'] },
+      { id: 'products', label: 'محصولات', hint: 'کالاها، دسته‌بندی‌ها و موجودی', icon: 'package', actions: ALL },
+      { id: 'orders', label: 'سفارش‌ها', hint: 'سفارش، فاکتور و مرجوعی', icon: 'receipt', actions: ALL },
+      { id: 'customers', label: 'مشتریان', hint: 'پروفایل، گروه‌ها و نظرات', icon: 'users', actions: ALL },
+      { id: 'reports', label: 'گزارش‌ها', hint: 'گزارش فروش و رفتار کاربران', icon: 'chart-bar', actions: ['view', 'export'] },
+      { id: 'marketing', label: 'بازاریابی', hint: 'کد تخفیف، کمپین و خبرنامه', icon: 'speakerphone', actions: ALL },
+      { id: 'tickets', label: 'تیکت‌های پشتیبانی', hint: 'گفتگو با مشتریان', icon: 'lifebuoy', actions: ['view', 'create', 'edit', 'delete'] },
+      { id: 'media', label: 'کتابخانه‌ی رسانه', hint: 'تصاویر و فایل‌ها', icon: 'photo', actions: ['view', 'create', 'edit', 'delete'] },
+      { id: 'settings', label: 'تنظیمات سیستم', hint: 'درگاه، ارسال و کلیدهای API', icon: 'settings', actions: ['view', 'edit'] },
+      { id: 'admins', label: 'مدیران و نقش‌ها', hint: 'دعوت، تعلیق و مجوزها', icon: 'shield-lock', actions: ['view', 'create', 'edit', 'delete'] },
+    ];
+
+    /** Build a permission map from a preset: { module: [actions] } ('*' = all applicable). */
+    function preset(spec) {
+      const out = {};
+      MODULES.forEach((m) => {
+        const want = spec === '*' ? m.actions : (spec[m.id] === '*' ? m.actions : (spec[m.id] || []));
+        out[m.id] = Object.fromEntries(m.actions.map((a) => [a, want.includes(a)]));
+      });
+      return out;
+    }
+
+    const ROLES = [
+      { id: 'owner', name: 'مدیر کل', desc: 'دسترسی کامل به همه‌ی بخش‌ها و تنظیمات', tone: 'primary', icon: 'crown', locked: true },
+      { id: 'manager', name: 'مدیر فروشگاه', desc: 'مدیریت محصولات، سفارش‌ها و گزارش‌ها', tone: 'info', icon: 'building-store' },
+      { id: 'sales', name: 'کارشناس فروش', desc: 'پیگیری سفارش‌ها و ارتباط با مشتریان', tone: 'success', icon: 'shopping-cart' },
+      { id: 'support', name: 'پشتیبان', desc: 'پاسخ به تیکت‌ها و مشاهده‌ی سفارش‌ها', tone: 'warning', icon: 'headset', isDefault: true },
+      { id: 'content', name: 'تولیدکننده‌ی محتوا', desc: 'ویرایش محصولات و کتابخانه‌ی رسانه', tone: 'danger', icon: 'pencil' },
+      { id: 'accountant', name: 'حسابدار', desc: 'گزارش‌های مالی، فاکتورها و تسویه‌ها', tone: 'muted', icon: 'calculator' },
+    ];
+    const PERMS = {
+      owner: preset('*'),
+      manager: preset({ dashboard: '*', products: '*', orders: '*', customers: ['view', 'create', 'edit', 'export'], reports: '*', marketing: '*', tickets: ['view', 'edit'], media: '*', settings: ['view'] }),
+      sales: preset({ dashboard: ['view'], products: ['view'], orders: ['view', 'create', 'edit'], customers: ['view', 'create', 'edit'], reports: ['view'], tickets: ['view'] }),
+      support: preset({ dashboard: ['view'], orders: ['view'], customers: ['view'], tickets: ['view', 'create', 'edit'] }),
+      content: preset({ products: ['view', 'create', 'edit'], media: '*', marketing: ['view'] }),
+      accountant: preset({ dashboard: '*', orders: ['view', 'export'], reports: '*', customers: ['view'] }),
+    };
+
+    const ADMINS = [
+      { id: 1, name: 'علی رضایی', email: 'ali.rezaei@example.com', role: 'owner', status: 'active', lastSeen: '1405/09/11 09:12', mfa: true },
+      { id: 2, name: 'مهسا یوسفی', email: 'mahsa.yousefi@example.com', role: 'owner', status: 'active', lastSeen: '1405/09/10 22:40', mfa: true },
+      { id: 3, name: 'کاوه مرادی', email: 'kaveh.moradi@example.com', role: 'manager', status: 'active', lastSeen: '1405/09/11 08:05', mfa: true },
+      { id: 4, name: 'نرگس باقری', email: 'narges.bagheri@example.com', role: 'manager', status: 'active', lastSeen: '1405/09/09 17:31', mfa: false },
+      { id: 5, name: 'سینا عباسی', email: 'sina.abbasi@example.com', role: 'sales', status: 'active', lastSeen: '1405/09/11 10:44', mfa: false },
+      { id: 6, name: 'هانیه رستمی', email: 'hanieh.rostami@example.com', role: 'sales', status: 'suspended', lastSeen: '1405/08/27 13:02', mfa: false },
+      { id: 7, name: 'امید فرهادی', email: 'omid.farhadi@example.com', role: 'support', status: 'active', lastSeen: '1405/09/11 11:20', mfa: true },
+      { id: 8, name: 'شیوا نادری', email: 'shiva.naderi@example.com', role: 'support', status: 'active', lastSeen: '1405/09/10 19:58', mfa: true },
+      { id: 9, name: 'بهزاد کرمی', email: 'behzad.karami@example.com', role: 'support', status: 'invited', lastSeen: '', mfa: false },
+      { id: 10, name: 'لیلا حیدری', email: 'leila.heidari@example.com', role: 'content', status: 'active', lastSeen: '1405/09/08 15:47', mfa: false },
+      { id: 11, name: 'آرش طاهری', email: 'arash.taheri@example.com', role: 'accountant', status: 'active', lastSeen: '1405/09/07 09:30', mfa: true },
+      { id: 12, name: 'پریسا جلالی', email: 'parisa.jalali@example.com', role: 'content', status: 'invited', lastSeen: '', mfa: false },
+    ];
+
+    const AUDIT_TYPES = {
+      create: { label: 'ایجاد', icon: 'plus', tone: 'success' },
+      update: { label: 'ویرایش', icon: 'edit', tone: 'info' },
+      delete: { label: 'حذف', icon: 'trash', tone: 'danger' },
+      permission: { label: 'تغییر دسترسی', icon: 'shield-lock', tone: 'primary' },
+      login: { label: 'ورود', icon: 'login', tone: 'muted' },
+      export: { label: 'خروجی', icon: 'download', tone: 'warning' },
+    };
+    const AUDIT = [
+      { id: 1, user: 'علی رضایی', type: 'permission', text: 'مجوز «خروجی» بخش سفارش‌ها را به نقش «حسابدار» داد.', date: '1405/09/11', time: '10:52', ip: '5.120.44.18' },
+      { id: 2, user: 'کاوه مرادی', type: 'update', text: 'قیمت «کنسول بازی نسل نهم، نسخه‌ی دیجیتال» را به 28,900,000 تومان تغییر داد.', date: '1405/09/11', time: '09:41', ip: '91.98.12.7' },
+      { id: 3, user: 'سینا عباسی', type: 'update', text: 'وضعیت سفارش PS-10481 را به «در حال ارسال» تغییر داد.', date: '1405/09/11', time: '09:15', ip: '2.180.33.201' },
+      { id: 4, user: 'علی رضایی', type: 'login', text: 'از مرورگر کروم در تهران وارد پنل شد.', date: '1405/09/11', time: '09:12', ip: '5.120.44.18' },
+      { id: 5, user: 'لیلا حیدری', type: 'create', text: 'محصول «دسته‌ی بازی بی‌سیم مدل X2، سفید» را به‌صورت پیش‌نویس ساخت.', date: '1405/09/10', time: '18:27', ip: '37.255.8.94' },
+      { id: 6, user: 'آرش طاهری', type: 'export', text: 'گزارش فروش آبان 1405 را با قالب CSV دریافت کرد.', date: '1405/09/10', time: '16:03', ip: '185.4.29.66' },
+      { id: 7, user: 'مهسا یوسفی', type: 'create', text: 'کد تخفیف «YALDA1405» با 15 درصد تخفیف ساخت.', date: '1405/09/10', time: '12:30', ip: '5.112.70.3' },
+      { id: 8, user: 'کاوه مرادی', type: 'delete', text: 'محصول «گیفت کارت 10 دلاری، منطقه‌ی ترکیه» را حذف کرد.', date: '1405/09/09', time: '20:44', ip: '91.98.12.7' },
+      { id: 9, user: 'علی رضایی', type: 'permission', text: 'نرگس باقری را از نقش «کارشناس فروش» به «مدیر فروشگاه» منتقل کرد.', date: '1405/09/09', time: '14:18', ip: '5.120.44.18' },
+      { id: 10, user: 'امید فرهادی', type: 'update', text: 'تیکت شماره‌ی 3318 را بست و رضایت مشتری را ثبت کرد.', date: '1405/09/09', time: '11:09', ip: '151.243.6.12' },
+      { id: 11, user: 'شیوا نادری', type: 'login', text: 'از اپلیکیشن موبایل در مشهد وارد پنل شد.', date: '1405/09/08', time: '21:55', ip: '78.38.140.9' },
+      { id: 12, user: 'مهسا یوسفی', type: 'update', text: 'هزینه‌ی ارسال «پست پیشتاز» را به 95,000 تومان افزایش داد.', date: '1405/09/08', time: '10:37', ip: '5.112.70.3' },
+      { id: 13, user: 'علی رضایی', type: 'delete', text: 'کلید API «اتصال انبار قدیمی» را باطل کرد.', date: '1405/09/07', time: '17:20', ip: '5.120.44.18' },
+      { id: 14, user: 'لیلا حیدری', type: 'create', text: '24 تصویر جدید در پوشه‌ی «کنسول‌ها» بارگذاری کرد.', date: '1405/09/06', time: '13:48', ip: '37.255.8.94' },
+    ];
+
+    /* ---------- Page component ---------- */
+    function rolesPage() {
+      return {
+        tones: TONES,
+        toneNames: { primary: 'آبی', info: 'فیروزه‌ای', success: 'سبز', warning: 'نارنجی', danger: 'قرمز', muted: 'خاکستری' },
+        icons: ['shield', 'crown', 'building-store', 'shopping-cart', 'headset', 'pencil', 'calculator', 'truck', 'box', 'chart-pie'],
+        modules: MODULES,
+        actions: ACTIONS,
+        tab: 'roles',
+        roles: ROLES.map((r) => ({ ...r })),
+        perms: JSON.parse(JSON.stringify(PERMS)),
+        saved: JSON.parse(JSON.stringify(PERMS)),
+        admins: ADMINS.map((a) => ({ ...a })),
+        selectedId: 'manager',
+        saving: false,
+        drawer: { open: false, editId: null, saving: false },
+        form: { name: '', desc: '', tone: 'primary', icon: 'shield', copyFrom: '', isDefault: false },
+        errors: {},
+
+        get role() { return this.roles.find((r) => r.id === this.selectedId) || this.roles[0]; },
+        get totalCells() { return MODULES.reduce((n, m) => n + m.actions.length, 0); },
+        get dirty() { return JSON.stringify(this.perms[this.role.id]) !== JSON.stringify(this.saved[this.role.id]); },
+        get summary() {
+          return [
+            { label: 'نقش‌های تعریف‌شده', value: this.roles.length, icon: 'shield-lock', tone: 'primary' },
+            { label: 'مدیران فعال', value: this.admins.filter((a) => a.status === 'active').length, icon: 'user-check', tone: 'success' },
+            { label: 'دعوت‌نامه‌های در انتظار', value: this.admins.filter((a) => a.status === 'invited').length, icon: 'mail', tone: 'warning' },
+            { label: 'بدون ورود دومرحله‌ای', value: this.admins.filter((a) => !a.mfa).length, icon: 'shield-off', tone: 'error' },
+          ];
+        },
+
+        usersOf(id) { return this.admins.filter((a) => a.role === id).length; },
+        grantedCount(id) { const p = this.perms[id] || {}; return Object.values(p).reduce((n, row) => n + Object.values(row).filter(Boolean).length, 0); },
+
+        /* matrix */
+        has(m, a) { return !!(this.perms[this.role.id][m] || {})[a]; },
+        setCell(m, a, v) { this.perms[this.role.id][m][a] = v; },
+        rowState(m) {
+          const vals = m.actions.map((a) => this.has(m.id, a));
+          return vals.every(Boolean) ? 'all' : vals.some(Boolean) ? 'some' : 'none';
+        },
+        setRow(m, v) { m.actions.forEach((a) => { this.perms[this.role.id][m.id][a] = v; }); },
+        colState(a) {
+          const vals = MODULES.filter((m) => m.actions.includes(a)).map((m) => this.has(m.id, a));
+          return vals.every(Boolean) ? 'all' : vals.some(Boolean) ? 'some' : 'none';
+        },
+        setCol(a, v) { MODULES.forEach((m) => { if (m.actions.includes(a)) this.perms[this.role.id][m.id][a] = v; }); },
+        get allState() {
+          const n = this.grantedCount(this.role.id);
+          return n === this.totalCells ? 'all' : n ? 'some' : 'none';
+        },
+        setAll(v) { MODULES.forEach((m) => this.setRow(m, v)); },
+        resetPerms() { this.perms[this.role.id] = JSON.parse(JSON.stringify(this.saved[this.role.id])); },
+        async selectRole(id) {
+          if (id === this.selectedId) return;
+          if (this.dirty) {
+            const ok = await Arman.confirm({ title: 'تغییرات ذخیره نشده', message: 'مجوزهای این نقش را تغییر داده‌اید اما ذخیره نکرده‌اید. تغییرات کنار گذاشته شوند؟', confirmText: 'کنار گذاشتن تغییرات', tone: 'warning', icon: 'alert-triangle' });
+            if (!ok) return;
+            this.resetPerms();
+          }
+          this.selectedId = id;
+        },
+        async savePerms() {
+          this.saving = true;
+          await sleep(800);
+          this.saved[this.role.id] = JSON.parse(JSON.stringify(this.perms[this.role.id]));
+          this.saving = false;
+          notify('success', 'مجوزها ذخیره شد', 'دسترسی‌های نقش «' + this.role.name + '» به‌روز شد.');
+        },
+
+        /* role CRUD */
+        openDrawer(r = null) {
+          this.errors = {};
+          this.drawer = { open: true, editId: r ? r.id : null, saving: false };
+          this.form = r
+            ? { name: r.name, desc: r.desc, tone: r.tone, icon: r.icon, copyFrom: '', isDefault: !!r.isDefault }
+            : { name: '', desc: '', tone: 'primary', icon: 'shield', copyFrom: '', isDefault: false };
+          this.$nextTick(() => document.getElementById('rf-name').focus());
+        },
+        closeDrawer() { this.drawer.open = false; },
+        async saveRole() {
+          this.errors = {};
+          const name = this.form.name;
+          if (!name) this.errors.name = 'نام نقش را وارد کنید.';
+          else if (name.length < 3) this.errors.name = 'نام نقش باید دست‌کم 3 حرف باشد.';
+          else if (this.roles.some((r) => r.name === name && r.id !== this.drawer.editId)) this.errors.name = 'نقشی با این نام از قبل وجود دارد.';
+          if (Object.keys(this.errors).length) { document.getElementById('rf-name').focus(); return; }
+          this.drawer.saving = true;
+          await sleep(700);
+          if (this.form.isDefault) this.roles.forEach((r) => { r.isDefault = false; });
+          if (this.drawer.editId) {
+            Object.assign(this.roles.find((r) => r.id === this.drawer.editId), { name, desc: this.form.desc, tone: this.form.tone, icon: this.form.icon, isDefault: this.form.isDefault });
+            notify('success', 'نقش ویرایش شد', 'تغییرات نقش «' + name + '» ذخیره شد.');
+          } else {
+            const id = 'role-' + uid();
+            const base = this.form.copyFrom ? this.perms[this.form.copyFrom] : preset({});
+            this.perms[id] = JSON.parse(JSON.stringify(base));
+            this.saved[id] = JSON.parse(JSON.stringify(base));
+            this.roles.push({ id, name, desc: this.form.desc || 'بدون توضیح', tone: this.form.tone, icon: this.form.icon, isDefault: this.form.isDefault });
+            this.selectedId = id;
+            notify('success', 'نقش ساخته شد', 'حالا مجوزهای «' + name + '» را در ماتریس تنظیم کنید.');
+          }
+          this.drawer.open = false;
+        },
+        duplicateRole(r) {
+          const id = 'role-' + uid();
+          this.perms[id] = JSON.parse(JSON.stringify(this.perms[r.id]));
+          this.saved[id] = JSON.parse(JSON.stringify(this.perms[r.id]));
+          this.roles.push({ ...r, id, name: r.name + ' (نسخه‌ی دوم)', locked: false, isDefault: false });
+          this.selectedId = id;
+          notify('success', 'نسخه‌ی مشابه ساخته شد', 'نقش جدید با همان مجوزها اضافه شد.');
+        },
+        setDefault(r) {
+          this.roles.forEach((x) => { x.isDefault = x.id === r.id; });
+          notify('info', 'نقش پیش‌فرض تغییر کرد', 'مدیران جدید از این پس نقش «' + r.name + '» را می‌گیرند.');
+        },
+        async deleteRole(r) {
+          const n = this.usersOf(r.id);
+          const fallback = this.roles.find((x) => x.isDefault && x.id !== r.id) || this.roles.find((x) => x.id === 'support');
+          const ok = await Arman.confirm({
+            title: 'حذف نقش «' + r.name + '»',
+            message: n ? n + ' مدیر این نقش را دارند و پس از حذف، نقش «' + fallback.name + '» را می‌گیرند. این کار برگشت‌پذیر نیست.' : 'این نقش برای همیشه حذف می‌شود. این کار برگشت‌پذیر نیست.',
+            confirmText: 'حذف نقش', icon: 'trash',
+          });
+          if (!ok) return;
+          this.admins.forEach((a) => { if (a.role === r.id) a.role = fallback.id; });
+          this.roles = this.roles.filter((x) => x.id !== r.id);
+          if (this.selectedId === r.id) this.selectedId = this.roles[1] ? this.roles[1].id : this.roles[0].id;
+          notify('success', 'نقش حذف شد', 'نقش «' + r.name + '» حذف شد.');
+        },
+      };
+    }
+
+    /* ---------- Admins table ---------- */
+    function adminsTable() {
+      return Arman.compose(Arman.table({ rows: [], searchKeys: ['name', 'email'], per: 8 }), {
+        roleFilter: '',
+        statusMap: {
+          active: { label: 'فعال', cls: 'badge-success' },
+          invited: { label: 'دعوت‌شده', cls: 'badge-warning' },
+          suspended: { label: 'معلق', cls: 'badge-muted' },
+        },
+        invite: { open: false, name: '', email: '', role: 'support', mfa: true, sending: false, errors: {} },
+        init() {
+          this.rows = this.admins;
+          this.$watch('admins', (v) => { this.rows = v; });
+          this.$watch('roleFilter', () => { this.page = 1; });
+          this.tableInit();
+        },
+        match(r) { return !this.roleFilter || r.role === this.roleFilter; },
+        sortValue(r, k) { return k === 'lastSeen' ? (r.lastSeen || '0') : r[k]; },
+        roleName(id) { const r = this.roles.find((x) => x.id === id); return r ? r.name : ''; },
+        assign(a) { notify('success', 'نقش تغییر کرد', 'نقش ' + a.name + ' به «' + this.roleName(a.role) + '» تغییر کرد.'); },
+        resend(a) { notify('info', 'دعوت‌نامه ارسال شد', 'لینک فعال‌سازی دوباره برای ' + a.name + ' فرستاده شد.'); },
+        async toggleSuspend(a) {
+          if (a.status !== 'suspended') {
+            const ok = await Arman.confirm({ title: 'تعلیق ' + a.name, message: 'تا زمانی که حساب را دوباره فعال نکنید، این مدیر نمی‌تواند وارد پنل شود.', confirmText: 'تعلیق حساب', tone: 'warning', icon: 'player-pause' });
+            if (!ok) return;
+            a.status = 'suspended';
+            notify('warning', 'حساب معلق شد', 'دسترسی ' + a.name + ' موقتاً قطع شد.');
+          } else {
+            a.status = 'active';
+            notify('success', 'حساب فعال شد', a.name + ' دوباره می‌تواند وارد پنل شود.');
+          }
+        },
+        resetMfa(a) { a.mfa = false; notify('info', 'ورود دومرحله‌ای بازنشانی شد', a.name + ' در ورود بعدی باید آن را دوباره فعال کند.'); },
+        async removeAdmin(a) {
+          const ok = await Arman.confirm({ title: 'حذف ' + a.name + ' از تیم', message: 'همه‌ی نشست‌های فعال این مدیر بسته می‌شود و دیگر به پنل دسترسی ندارد.', confirmText: 'حذف از تیم', icon: 'user-minus' });
+          if (!ok) return;
+          this.admins = this.admins.filter((x) => x.id !== a.id);
+          notify('success', 'مدیر حذف شد', a.name + ' از تیم حذف شد.');
+        },
+        openInvite() {
+          const def = this.roles.find((r) => r.isDefault);
+          this.invite = { open: true, name: '', email: '', role: def ? def.id : 'support', mfa: true, sending: false, errors: {} };
+          this.$nextTick(() => document.getElementById('inv-name').focus());
+        },
+        async sendInvite() {
+          const e = {};
+          if (!this.invite.name) e.name = 'نام مدیر را وارد کنید.';
+          if (!this.invite.email) e.email = 'ایمیل را وارد کنید.';
+          else if (!Arman.isEmail(this.invite.email)) e.email = 'قالب ایمیل درست نیست.';
+          else if (this.admins.some((a) => a.email === this.invite.email)) e.email = 'این ایمیل از قبل در تیم وجود دارد.';
+          this.invite.errors = e;
+          if (Object.keys(e).length) return;
+          this.invite.sending = true;
+          await sleep(800);
+          this.admins = [...this.admins, { id: Date.now(), name: this.invite.name, email: this.invite.email, role: this.invite.role, status: 'invited', lastSeen: '', mfa: false }];
+          this.invite.open = false;
+          notify('success', 'دعوت‌نامه ارسال شد', 'ایمیل دعوت برای ' + this.invite.name + ' فرستاده شد.');
+        },
+      });
+    }
+
+    /* ---------- Audit log ---------- */
+    function auditLog() {
+      return Arman.compose(Arman.table({ rows: AUDIT, searchKeys: ['text', 'ip', 'user'], per: 6 }), {
+        types: AUDIT_TYPES,
+        users: [...new Set(AUDIT.map((e) => e.user))],
+        type: '',
+        user: '',
+        dates: { start: '', end: '' },
+        init() {
+          ['type', 'user', 'dates'].forEach((k) => this.$watch(k, () => { this.page = 1; }));
+          this.tableInit();
+        },
+        match(e) {
+          const d = this.dates || {};
+          return (!this.type || e.type === this.type) && (!this.user || e.user === this.user) &&
+            (!d.start || e.date >= d.start) && (!d.end || e.date <= d.end);
+        },
+        get activeFilters() {
+          const f = [];
+          if (this.q) f.push({ key: 'q', label: 'جستجو: ' + this.q });
+          if (this.type) f.push({ key: 'type', label: 'نوع: ' + this.types[this.type].label });
+          if (this.user) f.push({ key: 'user', label: 'مدیر: ' + this.user });
+          if (this.dates && this.dates.start) f.push({ key: 'dates', label: 'تاریخ: ' + Jalali.label(this.dates.start, false) + (this.dates.end ? ' تا ' + Jalali.label(this.dates.end, false) : '') });
+          return f;
+        },
+        clearFilter(k) { if (k === 'dates') this.dates = { start: '', end: '' }; else this[k] = ''; },
+        clearAll() { this.q = ''; this.type = ''; this.user = ''; this.dates = { start: '', end: '' }; },
+        exportCsv() {
+          const rows = [['تاریخ', 'ساعت', 'مدیر', 'نوع', 'شرح', 'IP'], ...this.sorted.map((e) => [e.date, e.time, e.user, this.types[e.type].label, e.text, e.ip])];
+          Arman.downloadCSV('audit-log-' + Jalali.todayStr().replace(/\//g, '-') + '.csv', rows);
+          notify('success', 'خروجی آماده شد', this.total + ' رویداد در فایل CSV ذخیره شد.');
+        },
+      });
+    }
+  </script>
+</body>
+</html>

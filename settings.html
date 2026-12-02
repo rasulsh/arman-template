@@ -1,0 +1,1293 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تنظیمات · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="settings">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="settingsPage()">
+
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">تنظیمات</h1>
+          <p class="page-sub">اطلاعات فروشگاه، حساب کاربری، امنیت و اتصال‌ها را از اینجا مدیریت کنید.</p>
+        </div>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-12">
+
+        <!-- Section nav: select on mobile, vertical list on desktop -->
+        <div class="lg:hidden">
+          <label for="section-select" class="label">بخش تنظیمات</label>
+          <select id="section-select" class="input select" x-model="section">
+            <template x-for="s in sections" :key="s.id"><option :value="s.id" x-text="s.label" :selected="s.id === section"></option></template>
+          </select>
+        </div>
+        <nav class="hidden lg:col-span-3 lg:block" aria-label="بخش‌های تنظیمات">
+          <ul class="card sticky top-24 space-y-0.5 p-2">
+            <template x-for="s in sections" :key="s.id">
+              <li>
+                <a :href="'#' + s.id" @click.prevent="go(s.id)" :aria-current="section === s.id ? 'page' : null"
+                   class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] transition outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                   :class="section === s.id ? 'bg-primary/10 font-semibold text-primary' : (s.id === 'danger' ? 'text-danger hover:bg-danger/10' : 'text-muted hover:bg-fg/5 hover:text-fg')">
+                  <i class="ti text-[19px]" :class="'ti-' + s.icon"></i>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate" x-text="s.label"></span>
+                    <span class="block truncate text-[11.5px] font-normal" :class="section === s.id ? 'text-primary/80' : 'text-subtle'" x-text="s.hint"></span>
+                  </span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </nav>
+
+        <div class="min-w-0 space-y-6 lg:col-span-9">
+
+          <!-- ================= General ================= -->
+          <section id="general" x-show="section === 'general'" class="card" x-data="generalForm()" aria-labelledby="h-general">
+            <div class="card-header-bordered">
+              <div>
+                <h2 id="h-general" class="card-title">اطلاعات فروشگاه</h2>
+                <p class="card-sub">این اطلاعات در فاکتورها، ایمیل‌ها و صفحه‌ی تماس فروشگاه نمایش داده می‌شود.</p>
+              </div>
+            </div>
+            <form class="card-body space-y-6" @submit.prevent="save('اطلاعات فروشگاه ذخیره شد')" novalidate>
+              <!-- Logo -->
+              <div class="flex flex-wrap items-center gap-5">
+                <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-canvas">
+                  <template x-if="f.logo"><img :src="f.logo" alt="لوگوی فروشگاه" class="size-full object-cover"></template>
+                  <template x-if="!f.logo"><i class="ti ti-building-store text-[30px] text-subtle"></i></template>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13px] font-medium">لوگوی فروشگاه</p>
+                  <p class="mt-0.5 text-[12px] text-muted">قالب PNG یا SVG، مربعی، حداکثر <span class="tabular-nums" dir="ltr">2 MB</span></p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <label class="btn btn-secondary btn-sm cursor-pointer">
+                      <i class="ti ti-upload text-[16px] text-muted"></i>بارگذاری لوگو
+                      <input type="file" accept="image/*" class="sr-only" @change="pickImage($event, 'logo')">
+                    </label>
+                    <button type="button" class="btn btn-ghost btn-sm" x-show="f.logo" @click="f.logo = ''"><i class="ti ti-trash text-[16px]"></i>حذف</button>
+                  </div>
+                </div>
+                <div class="w-full sm:w-72" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="over = false; dropImage($event, 'logo')">
+                  <div class="dropzone py-5" :class="over && 'is-over'">
+                    <i class="ti ti-photo-up text-[24px] text-subtle"></i>
+                    <p class="mt-1.5 text-[12.5px] text-muted">لوگو را اینجا رها کنید</p>
+                  </div>
+                </div>
+              </div>
+              <p x-show="errors.logo" class="help-error -mt-4"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.logo"></span></p>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label label-required" for="g-name">نام فروشگاه</label>
+                  <input id="g-name" class="input" x-model.trim="f.name" :class="errors.name && 'is-invalid'">
+                  <p x-show="errors.name" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.name"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="g-slogan">شعار کوتاه</label>
+                  <input id="g-slogan" class="input" x-model="f.slogan" maxlength="60" placeholder="مثلاً مرجع تخصصی کنسول و بازی">
+                </div>
+                <div>
+                  <label class="label label-required" for="g-url">نشانی وب‌سایت</label>
+                  <input id="g-url" type="url" dir="ltr" class="input text-left" x-model.trim="f.url" :class="errors.url && 'is-invalid'" placeholder="https://example.com">
+                  <p x-show="errors.url" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.url"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="g-email">ایمیل پشتیبانی</label>
+                  <input id="g-email" type="email" dir="ltr" class="input text-left" x-model.trim="f.email" :class="errors.email && 'is-invalid'">
+                  <p x-show="errors.email" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.email"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="g-phone">تلفن ثابت</label>
+                  <input id="g-phone" type="tel" dir="ltr" class="input text-left tabular-nums" x-model.trim="f.phone" placeholder="021-12345678">
+                </div>
+                <div>
+                  <label class="label" for="g-postal">کد پستی</label>
+                  <input id="g-postal" inputmode="numeric" dir="ltr" maxlength="10" class="input text-left tabular-nums" x-model.trim="f.postal" :class="errors.postal && 'is-invalid'">
+                  <p x-show="errors.postal" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.postal"></span></p>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="g-address">نشانی دفتر مرکزی</label>
+                  <textarea id="g-address" class="textarea" rows="2" x-model="f.address"></textarea>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label class="label" for="g-currency">واحد پول</label>
+                  <select id="g-currency" class="input select" x-model="f.currency">
+                    <option value="IRT">تومان</option>
+                    <option value="IRR">ریال</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="g-tz">منطقه‌ی زمانی</label>
+                  <select id="g-tz" class="input select" x-model="f.tz">
+                    <option value="Asia/Tehran">تهران (UTC+03:30)</option>
+                    <option value="Asia/Dubai">دبی (UTC+04:00)</option>
+                    <option value="Europe/Istanbul">استانبول (UTC+03:00)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="g-cal">تقویم پیش‌فرض</label>
+                  <select id="g-cal" class="input select" x-model="f.calendar">
+                    <option value="jalali">هجری شمسی</option>
+                    <option value="gregorian">میلادی</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+                <span x-show="dirty" x-cloak class="me-auto text-[12px] text-warning">تغییرات ذخیره نشده دارید.</span>
+                <button type="button" class="btn btn-ghost" :disabled="!dirty" @click="reset()">انصراف</button>
+                <button type="submit" class="btn btn-primary" :disabled="!dirty || saving">
+                  <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i><span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی تغییرات'"></span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- ================= Account ================= -->
+          <section id="account" x-show="section === 'account'" x-cloak class="card" x-data="accountForm()" aria-labelledby="h-account">
+            <div class="card-header-bordered">
+              <div>
+                <h2 id="h-account" class="card-title">حساب کاربری</h2>
+                <p class="card-sub">اطلاعات شخصی شما که دیگر اعضای تیم می‌بینند.</p>
+              </div>
+            </div>
+            <form class="card-body space-y-6" @submit.prevent="save('پروفایل به‌روز شد')" novalidate>
+              <div class="flex flex-wrap items-center gap-5">
+                <span class="avatar avatar-xl bg-linear-to-br from-primary to-info text-white">
+                  <template x-if="f.avatar"><img :src="f.avatar" alt="تصویر پروفایل" class="size-full object-cover"></template>
+                  <template x-if="!f.avatar"><span x-text="initial(f.first)"></span></template>
+                </span>
+                <div>
+                  <p class="text-[13px] font-medium">تصویر پروفایل</p>
+                  <p class="mt-0.5 text-[12px] text-muted">تصویر مربعی با حداقل اندازه‌ی <span dir="ltr" class="tabular-nums">256×256</span> پیکسل</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <label class="btn btn-secondary btn-sm cursor-pointer">
+                      <i class="ti ti-camera text-[16px] text-muted"></i>انتخاب تصویر
+                      <input type="file" accept="image/*" class="sr-only" @change="pickImage($event, 'avatar')">
+                    </label>
+                    <button type="button" class="btn btn-ghost btn-sm" x-show="f.avatar" @click="f.avatar = ''"><i class="ti ti-trash text-[16px]"></i>حذف تصویر</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label label-required" for="a-first">نام</label>
+                  <input id="a-first" class="input" x-model.trim="f.first" :class="errors.first && 'is-invalid'">
+                  <p x-show="errors.first" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.first"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="a-last">نام خانوادگی</label>
+                  <input id="a-last" class="input" x-model.trim="f.last" :class="errors.last && 'is-invalid'">
+                  <p x-show="errors.last" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.last"></span></p>
+                </div>
+                <div>
+                  <label class="label label-required" for="a-email">ایمیل</label>
+                  <input id="a-email" type="email" dir="ltr" class="input text-left" x-model.trim="f.email" :class="errors.email && 'is-invalid'">
+                  <p x-show="errors.email" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.email"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="a-mobile">شماره‌ی همراه</label>
+                  <input id="a-mobile" type="tel" dir="ltr" inputmode="numeric" maxlength="11" class="input text-left tabular-nums" x-model.trim="f.mobile" :class="errors.mobile && 'is-invalid'" placeholder="09121234567">
+                  <p x-show="errors.mobile" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.mobile"></span></p>
+                  <p x-show="!errors.mobile" class="help">برای دریافت کد ورود و هشدارهای امنیتی استفاده می‌شود.</p>
+                </div>
+                <div>
+                  <label class="label" for="a-title">سمت</label>
+                  <input id="a-title" class="input" x-model="f.title">
+                </div>
+                <div>
+                  <label class="label" for="a-lang">زبان پنل</label>
+                  <select id="a-lang" class="input select" x-model="f.lang">
+                    <option value="fa">فارسی</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="a-bio">درباره‌ی من</label>
+                  <textarea id="a-bio" class="textarea" rows="3" maxlength="200" x-model="f.bio"></textarea>
+                  <p class="help flex justify-between gap-3"><span>در پروفایل داخلی تیم نمایش داده می‌شود.</span><span class="tabular-nums" dir="ltr" :class="f.bio.length > 180 && 'text-warning'" x-text="f.bio.length + '/200'"></span></p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+                <span x-show="dirty" x-cloak class="me-auto text-[12px] text-warning">تغییرات ذخیره نشده دارید.</span>
+                <button type="button" class="btn btn-ghost" :disabled="!dirty" @click="reset()">انصراف</button>
+                <button type="submit" class="btn btn-primary" :disabled="!dirty || saving">
+                  <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i><span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی پروفایل'"></span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- ================= Security ================= -->
+          <template x-if="section === 'security'">
+          <div id="security" class="space-y-6">
+            <!-- Change password -->
+            <section class="card" x-data="passwordForm()" aria-labelledby="h-pass">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 id="h-pass" class="card-title">تغییر رمز عبور</h2>
+                  <p class="card-sub">آخرین تغییر: <span class="tabular-nums" dir="ltr">1405/06/18</span></p>
+                </div>
+              </div>
+              <form class="card-body grid gap-6 md:grid-cols-2" @submit.prevent="submit()" novalidate>
+                <div class="space-y-4">
+                  <div>
+                    <label class="label" for="p-current">رمز عبور فعلی</label>
+                    <div class="relative">
+                      <input id="p-current" :type="show.current ? 'text' : 'password'" dir="ltr" autocomplete="current-password" class="input pe-10 text-left" x-model="f.current" :class="errors.current && 'is-invalid'">
+                      <button type="button" class="icon-btn absolute top-1/2 start-1 size-8 -translate-y-1/2" @click="show.current = !show.current" :aria-label="show.current ? 'پنهان کردن رمز' : 'نمایش رمز'"><i class="ti text-[17px]" :class="show.current ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                    </div>
+                    <p x-show="errors.current" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.current"></span></p>
+                  </div>
+                  <div>
+                    <label class="label" for="p-new">رمز عبور جدید</label>
+                    <div class="relative">
+                      <input id="p-new" :type="show.next ? 'text' : 'password'" dir="ltr" autocomplete="new-password" class="input pe-10 text-left" x-model="f.next" :class="errors.next && 'is-invalid'" aria-describedby="p-strength">
+                      <button type="button" class="icon-btn absolute top-1/2 start-1 size-8 -translate-y-1/2" @click="show.next = !show.next" :aria-label="show.next ? 'پنهان کردن رمز' : 'نمایش رمز'"><i class="ti text-[17px]" :class="show.next ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                    </div>
+                    <div id="p-strength" class="mt-2.5" aria-live="polite">
+                      <div class="grid grid-cols-4 gap-1.5">
+                        <template x-for="i in 4" :key="i"><span class="h-1.5 rounded-full transition-colors" :class="strength.score >= i ? strength.tone : 'bg-line'"></span></template>
+                      </div>
+                      <p class="mt-1.5 text-[11.5px]" :class="strength.text">
+                        <span x-show="f.next">قدرت رمز: <span class="font-semibold" x-text="strength.label"></span></span>
+                        <span x-show="!f.next" class="text-subtle">رمز جدید را وارد کنید.</span>
+                      </p>
+                    </div>
+                    <p x-show="errors.next" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.next"></span></p>
+                  </div>
+                  <div>
+                    <label class="label" for="p-confirm">تکرار رمز عبور جدید</label>
+                    <input id="p-confirm" :type="show.next ? 'text' : 'password'" dir="ltr" autocomplete="new-password" class="input text-left" x-model="f.confirm" :class="errors.confirm ? 'is-invalid' : (f.confirm && f.confirm === f.next ? 'is-valid' : '')">
+                    <p x-show="errors.confirm" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.confirm"></span></p>
+                    <p x-show="!errors.confirm && f.confirm && f.confirm === f.next" class="help-success"><i class="ti ti-circle-check text-[14px]"></i>رمزها یکسان است.</p>
+                  </div>
+                </div>
+                <div class="rounded-lg border border-line bg-canvas p-4">
+                  <p class="text-[13px] font-medium">رمز عبور مطمئن</p>
+                  <ul class="mt-3 space-y-2 text-[12.5px]">
+                    <template x-for="r in rules" :key="r.label">
+                      <li class="flex items-center gap-2" :class="r.ok(f.next) ? 'text-success' : 'text-muted'">
+                        <i class="ti text-[16px]" :class="r.ok(f.next) ? 'ti-circle-check' : 'ti-circle'"></i><span x-text="r.label"></span>
+                      </li>
+                    </template>
+                  </ul>
+                  <p class="mt-4 text-[12px] leading-6 text-subtle">پس از تغییر رمز، از همه‌ی دستگاه‌های دیگر خارج می‌شوید.</p>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-line pt-4 md:col-span-2">
+                  <button type="submit" class="btn btn-primary" :disabled="saving">
+                    <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-lock'"></i><span x-text="saving ? 'در حال تغییر…' : 'تغییر رمز عبور'"></span>
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <!-- Two-factor -->
+            <section class="card" aria-labelledby="h-2fa">
+              <div class="card-body flex flex-wrap items-start gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-lg" :class="mfa.enabled ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'"><i class="ti text-[22px]" :class="mfa.enabled ? 'ti-shield-check' : 'ti-shield-exclamation'"></i></span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="h-2fa" class="card-title">ورود دومرحله‌ای</h2>
+                    <span class="badge badge-dot" :class="mfa.enabled ? 'badge-success' : 'badge-warning'" x-text="mfa.enabled ? 'فعال' : 'غیرفعال'"></span>
+                  </div>
+                  <p class="card-sub leading-6">با فعال کردن این گزینه، هنگام ورود علاوه بر رمز عبور، یک کد یک‌بارمصرف از اپلیکیشن احراز هویت هم لازم است.</p>
+                  <p x-show="mfa.enabled" x-cloak class="mt-2 text-[12px] text-muted">فعال‌شده در <span class="tabular-nums" dir="ltr" x-text="mfa.since"></span> · <span class="tabular-nums" x-text="mfa.codes.length"></span> کد بازیابی باقی مانده است</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" x-show="!mfa.enabled" class="btn btn-primary" @click="startMfa()"><i class="ti ti-shield-lock text-[17px]"></i>فعال‌سازی</button>
+                  <button type="button" x-show="mfa.enabled" x-cloak class="btn btn-secondary" @click="mfa.step = 3; mfa.open = true; mfa.saved = true"><i class="ti ti-key text-[17px] text-muted"></i>کدهای بازیابی</button>
+                  <button type="button" x-show="mfa.enabled" x-cloak class="btn btn-danger-soft" @click="disableMfa()">غیرفعال کردن</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Sessions -->
+            <section class="card" aria-labelledby="h-sessions">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 id="h-sessions" class="card-title">نشست‌های فعال</h2>
+                  <p class="card-sub">دستگاه‌هایی که الان با حساب شما وارد پنل شده‌اند.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" :disabled="sessions.length < 2" @click="revokeOthers()"><i class="ti ti-logout text-[16px] text-muted"></i>خروج از همه‌ی دستگاه‌های دیگر</button>
+              </div>
+              <ul class="divide-y divide-line">
+                <template x-for="s in sessions" :key="s.id">
+                  <li class="flex flex-wrap items-center gap-4 px-5 py-4">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[20px]" :class="'ti-' + s.icon"></i></span>
+                    <div class="min-w-0 flex-1">
+                      <p class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
+                        <span x-text="s.device"></span>
+                        <span x-show="s.current" class="badge badge-success">همین دستگاه</span>
+                      </p>
+                      <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-subtle">
+                        <span x-text="s.browser"></span><span class="text-line-strong">·</span>
+                        <span x-text="s.city"></span><span class="text-line-strong">·</span>
+                        <span dir="ltr" class="tabular-nums" x-text="s.ip"></span>
+                      </p>
+                    </div>
+                    <p class="text-[12px] text-muted" x-text="s.current ? 'فعال در همین لحظه' : 'آخرین فعالیت: ' + s.last"></p>
+                    <button type="button" x-show="!s.current" class="btn btn-ghost btn-sm text-danger hover:bg-danger/10 hover:text-danger" @click="revokeSession(s)" :aria-label="'خروج از ' + s.device">خروج</button>
+                  </li>
+                </template>
+              </ul>
+            </section>
+          </div>
+          </template>
+
+          <!-- ================= Notifications ================= -->
+          <section id="notifications" x-show="section === 'notifications'" x-cloak class="card" x-data="notifForm()" aria-labelledby="h-notif">
+            <div class="card-header-bordered">
+              <div>
+                <h2 id="h-notif" class="card-title">اعلان‌ها</h2>
+                <p class="card-sub">مشخص کنید هر رویداد از چه راهی به شما اطلاع داده شود.</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">رویداد</th>
+                    <template x-for="c in channels" :key="c.id">
+                      <th scope="col" class="w-16 px-1 text-center sm:w-28 sm:px-4">
+                        <label class="inline-flex flex-col items-center gap-1.5">
+                          <span class="flex flex-col items-center gap-0.5 sm:flex-row sm:gap-1"><i class="ti text-[15px]" :class="'ti-' + c.icon"></i><span class="text-[11px] sm:text-[12px]" x-text="c.label"></span></span>
+                          <input type="checkbox" class="check" :checked="colState(c.id) === 'all'" x-effect="$el.indeterminate = colState(c.id) === 'some'" @change="setCol(c.id, $event.target.checked)" :aria-label="'همه‌ی رویدادها از راه ' + c.label">
+                        </label>
+                      </th>
+                    </template>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="g in groups" :key="g.label">
+                    <template x-for="(e, i) in g.events" :key="e.id">
+                      <tr>
+                        <td>
+                          <p x-show="i === 0" class="mb-2 text-[11.5px] font-semibold text-subtle" x-text="g.label"></p>
+                          <p class="font-medium" x-text="e.label"></p>
+                          <p class="mt-0.5 text-[11.5px] text-subtle" x-text="e.hint"></p>
+                        </td>
+                        <template x-for="c in channels" :key="c.id">
+                          <td class="px-1 text-center sm:px-4">
+                            <button type="button" role="switch" class="switch switch-sm mx-auto" :class="f[e.id][c.id] && 'is-on'" :aria-checked="String(f[e.id][c.id])" @click="f[e.id][c.id] = !f[e.id][c.id]" :aria-label="e.label + ' با ' + c.label"><span class="switch-knob"></span></button>
+                          </td>
+                        </template>
+                      </tr>
+                    </template>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="grid gap-4 border-t border-line p-5 sm:grid-cols-3">
+              <div class="sm:col-span-3 flex items-center justify-between gap-4">
+                <div>
+                  <p class="text-[13px] font-medium" id="quiet-label">ساعات سکوت</p>
+                  <p class="mt-0.5 text-[11.5px] text-muted">در این بازه پیامک و اعلان فوری ارسال نمی‌شود؛ ایمیل‌ها طبق روال ارسال می‌شوند.</p>
+                </div>
+                <button type="button" role="switch" class="switch" :class="quiet.on && 'is-on'" :aria-checked="String(quiet.on)" aria-labelledby="quiet-label" @click="quiet.on = !quiet.on"><span class="switch-knob"></span></button>
+              </div>
+              <div>
+                <label class="label" for="q-from">از ساعت</label>
+                <input id="q-from" type="time" dir="ltr" class="input text-left tabular-nums" x-model="quiet.from" :disabled="!quiet.on">
+              </div>
+              <div>
+                <label class="label" for="q-to">تا ساعت</label>
+                <input id="q-to" type="time" dir="ltr" class="input text-left tabular-nums" x-model="quiet.to" :disabled="!quiet.on">
+              </div>
+            </div>
+            <div class="card-footer">
+              <span x-show="dirty" x-cloak class="me-auto text-[12px] text-warning">تغییرات ذخیره نشده دارید.</span>
+              <button type="button" class="btn btn-ghost" :disabled="!dirty" @click="reset()">انصراف</button>
+              <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="save('تنظیمات اعلان ذخیره شد')">
+                <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i><span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی اعلان‌ها'"></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- ================= Payments ================= -->
+          <section id="payments" x-show="section === 'payments'" x-cloak class="space-y-6" x-data="paymentsForm()" aria-labelledby="h-pay">
+            <div class="card">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 id="h-pay" class="card-title">درگاه‌های پرداخت</h2>
+                  <p class="card-sub">درگاه‌های فعال به ترتیب اولویت به مشتری نمایش داده می‌شوند.</p>
+                </div>
+                <span class="badge badge-success badge-dot"><span class="tabular-nums" x-text="f.gateways.filter(g => g.enabled).length"></span> درگاه فعال</span>
+              </div>
+              <div class="grid gap-4 p-5 md:grid-cols-2">
+                <template x-for="g in f.gateways" :key="g.id">
+                  <article class="flex flex-col rounded-xl border p-4 transition" :class="g.enabled ? 'border-line bg-surface' : 'border-dashed border-line-strong bg-canvas/60'">
+                    <div class="flex items-start gap-3">
+                      <span class="grid size-11 shrink-0 place-items-center rounded-lg" :class="tones[g.tone].soft"><i class="ti text-[22px]" :class="'ti-' + g.icon"></i></span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-[14px] font-semibold" x-text="g.name"></p>
+                        <p class="mt-0.5 text-[12px] leading-5 text-muted" x-text="g.desc"></p>
+                      </div>
+                      <button type="button" role="switch" class="switch" :class="g.enabled && 'is-on'" :aria-checked="String(g.enabled)" :aria-label="'فعال بودن ' + g.name" @click="toggleGateway(g)"><span class="switch-knob"></span></button>
+                    </div>
+                    <dl class="dl mt-3 border-t border-line text-[12.5px]">
+                      <div><dt>کارمزد</dt><dd x-text="g.fee"></dd></div>
+                      <div><dt>وضعیت اتصال</dt><dd><span class="badge" :class="g.configured ? 'badge-success' : 'badge-warning'" x-text="g.configured ? (g.sandbox ? 'حالت آزمایشی' : 'متصل') : 'تنظیم نشده'"></span></dd></div>
+                    </dl>
+                    <div class="mt-auto flex justify-end pt-3">
+                      <button type="button" class="btn btn-secondary btn-sm" @click="configure(g)"><i class="ti ti-adjustments text-[16px] text-muted"></i>پیکربندی</button>
+                    </div>
+                  </article>
+                </template>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 class="card-title">پرداخت در محل</h2>
+                  <p class="card-sub">پرداخت با کارتخوان هنگام تحویل سفارش.</p>
+                </div>
+                <button type="button" role="switch" class="switch" :class="f.cod.enabled && 'is-on'" :aria-checked="String(f.cod.enabled)" aria-label="فعال بودن پرداخت در محل" @click="f.cod.enabled = !f.cod.enabled"><span class="switch-knob"></span></button>
+              </div>
+              <div class="grid gap-4 p-5 sm:grid-cols-2" :class="!f.cod.enabled && 'opacity-60'">
+                <div>
+                  <label class="label" for="cod-max">حداکثر مبلغ سفارش</label>
+                  <div x-data="money()" x-model="f.cod.max" data-ui="money" data-id="cod-max"></div>
+                  <p class="help">سفارش‌های گران‌تر فقط با پرداخت اینترنتی ثبت می‌شوند.</p>
+                </div>
+                <div>
+                  <label class="label" for="cod-cities">شهرهای مجاز</label>
+                  <div x-data="multiselect({ options: cityOptions, placeholder: 'شهرها را انتخاب کنید' })" x-model="f.cod.cities" data-ui="multiselect" data-id="cod-cities"></div>
+                </div>
+              </div>
+              <div class="card-footer">
+                <span x-show="dirty" x-cloak class="me-auto text-[12px] text-warning">تغییرات ذخیره نشده دارید.</span>
+                <button type="button" class="btn btn-ghost" :disabled="!dirty" @click="reset()">انصراف</button>
+                <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="save('تنظیمات پرداخت ذخیره شد')">
+                  <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i><span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی تنظیمات پرداخت'"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Gateway config modal -->
+            <div x-show="cfg.open" x-cloak class="overlay" @keydown.escape="cfg.open = false">
+              <div x-show="cfg.open" x-transition.opacity class="overlay-backdrop" @click="cfg.open = false"></div>
+              <div x-show="cfg.open" x-trap.noscroll.inert="cfg.open"
+                   x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                   class="modal" role="dialog" aria-modal="true" aria-labelledby="cfg-title">
+                <div class="modal-header">
+                  <div class="flex gap-3">
+                    <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-plug-connected text-[21px]"></i></span>
+                    <div>
+                      <h2 id="cfg-title" class="modal-title">پیکربندی <span x-text="cfg.name"></span></h2>
+                      <p class="mt-0.5 text-[12.5px] text-muted">اطلاعات را از پنل پذیرندگی درگاه کپی کنید.</p>
+                    </div>
+                  </div>
+                  <button type="button" class="icon-btn size-8" @click="cfg.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+                </div>
+                <form id="cfg-form" class="modal-body space-y-4" @submit.prevent="saveConfig()" novalidate>
+                  <div>
+                    <label class="label label-required" for="cfg-merchant">شناسه‌ی پذیرنده (Merchant ID)</label>
+                    <input id="cfg-merchant" dir="ltr" class="input text-left tabular-nums" x-model.trim="cfg.merchant" :class="cfg.error && 'is-invalid'" placeholder="e.g. 7f3c2a90-41d8-4b2e-9c11">
+                    <p x-show="cfg.error" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="cfg.error"></span></p>
+                  </div>
+                  <div>
+                    <label class="label" for="cfg-terminal">شماره‌ی ترمینال</label>
+                    <input id="cfg-terminal" dir="ltr" inputmode="numeric" class="input text-left tabular-nums" x-model.trim="cfg.terminal" placeholder="98765432">
+                  </div>
+                  <div>
+                    <label class="label" for="cfg-callback">نشانی بازگشت (Callback)</label>
+                    <div class="flex gap-2">
+                      <input id="cfg-callback" dir="ltr" readonly class="input text-left" :value="callbackUrl">
+                      <button type="button" class="btn btn-secondary btn-icon shrink-0" @click="$copy(callbackUrl, 'نشانی بازگشت کپی شد.')" aria-label="کپی نشانی بازگشت"><i class="ti ti-copy text-[17px]"></i></button>
+                    </div>
+                    <p class="help">این نشانی را در پنل درگاه به‌عنوان آدرس بازگشت ثبت کنید.</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 rounded-lg border border-line px-4 py-3">
+                    <div>
+                      <p class="text-[13px] font-medium" id="cfg-sb-label">حالت آزمایشی (Sandbox)</p>
+                      <p class="mt-0.5 text-[11.5px] text-muted">تراکنش‌ها واقعی نیستند و مبلغی کسر نمی‌شود.</p>
+                    </div>
+                    <button type="button" role="switch" class="switch" :class="cfg.sandbox && 'is-on'" :aria-checked="String(cfg.sandbox)" aria-labelledby="cfg-sb-label" @click="cfg.sandbox = !cfg.sandbox"><span class="switch-knob"></span></button>
+                  </div>
+                </form>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary me-auto" @click="testConnection()" :disabled="cfg.testing"><i class="ti text-[17px]" :class="cfg.testing ? 'ti-loader-2 animate-spin' : 'ti-plug'"></i>آزمایش اتصال</button>
+                  <button type="button" class="btn btn-ghost" @click="cfg.open = false">انصراف</button>
+                  <button type="submit" form="cfg-form" class="btn btn-primary"><i class="ti ti-check text-[17px]"></i>اعمال</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= Shipping ================= -->
+          <section id="shipping" x-show="section === 'shipping'" x-cloak class="card" x-data="shippingForm()" aria-labelledby="h-ship">
+            <div class="card-header-bordered">
+              <div>
+                <h2 id="h-ship" class="card-title">روش‌های ارسال</h2>
+                <p class="card-sub">هزینه و زمان تقریبی هر روش را تعیین کنید.</p>
+              </div>
+            </div>
+            <ul class="divide-y divide-line">
+              <template x-for="m in f.methods" :key="m.id">
+                <li class="grid gap-4 px-5 py-4 md:grid-cols-12 md:items-center" :class="!m.enabled && 'bg-canvas/50'">
+                  <div class="flex items-center gap-3 md:col-span-5">
+                    <button type="button" role="switch" class="switch" :class="m.enabled && 'is-on'" :aria-checked="String(m.enabled)" :aria-label="'فعال بودن ' + m.name" @click="m.enabled = !m.enabled"><span class="switch-knob"></span></button>
+                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[20px]" :class="'ti-' + m.icon"></i></span>
+                    <div class="min-w-0">
+                      <p class="text-[13.5px] font-medium" x-text="m.name"></p>
+                      <p class="mt-0.5 text-[11.5px] text-subtle" x-text="m.area"></p>
+                    </div>
+                  </div>
+                  <div class="md:col-span-4">
+                    <label class="label md:sr-only" :for="'ship-cost-' + m.id">هزینه‌ی ارسال</label>
+                    <div x-data="money()" x-model="m.cost" data-ui="money" data-size="sm" :data-id="'ship-cost-' + m.id"></div>
+                  </div>
+                  <div class="md:col-span-3">
+                    <label class="label md:sr-only" :for="'ship-eta-' + m.id">زمان تحویل</label>
+                    <select class="input input-sm select" :id="'ship-eta-' + m.id" x-model="m.eta">
+                      <option value="same">همان روز</option>
+                      <option value="1-2">1 تا 2 روز کاری</option>
+                      <option value="2-4">2 تا 4 روز کاری</option>
+                      <option value="3-7">3 تا 7 روز کاری</option>
+                    </select>
+                  </div>
+                </li>
+              </template>
+            </ul>
+            <div class="grid gap-4 border-t border-line p-5 sm:grid-cols-2">
+              <div>
+                <label class="label" for="ship-free">ارسال رایگان برای خریدهای بالای</label>
+                <div x-data="money()" x-model="f.freeAbove" data-ui="money" data-id="ship-free"></div>
+                <p class="help">برای غیرفعال کردن ارسال رایگان، مقدار را خالی بگذارید.</p>
+              </div>
+              <div>
+                <label class="label" for="ship-origin">شهر مبدأ انبار</label>
+                <div x-data="combobox({ options: cityOptions, placeholder: 'انتخاب شهر' })" x-model="f.origin" data-ui="combobox" data-id="ship-origin"></div>
+              </div>
+            </div>
+            <div class="card-footer">
+              <span x-show="dirty" x-cloak class="me-auto text-[12px] text-warning">تغییرات ذخیره نشده دارید.</span>
+              <button type="button" class="btn btn-ghost" :disabled="!dirty" @click="reset()">انصراف</button>
+              <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="save('روش‌های ارسال ذخیره شد')">
+                <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i><span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی روش‌های ارسال'"></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- ================= API keys ================= -->
+          <section id="api" x-show="section === 'api'" x-cloak class="space-y-6" x-data="apiKeys()" aria-labelledby="h-api">
+            <div class="card">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 id="h-api" class="card-title">کلیدهای API</h2>
+                  <p class="card-sub">برای اتصال انبار، حسابداری یا اپلیکیشن موبایل به فروشگاه.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" @click="openCreate()"><i class="ti ti-plus text-[16px]"></i>ساخت کلید جدید</button>
+              </div>
+
+              <div x-show="fresh" x-cloak x-transition.opacity class="alert alert-success m-5 mb-0" role="status">
+                <i class="ti ti-circle-check text-[20px] text-success"></i>
+                <div class="min-w-0 flex-1">
+                  <p class="alert-title text-success">کلید «<span x-text="fresh && fresh.name"></span>» ساخته شد</p>
+                  <p class="alert-body">این کلید فقط همین یک بار به‌طور کامل نمایش داده می‌شود. همین حالا آن را در جای امنی ذخیره کنید.</p>
+                  <div class="mt-2.5 flex gap-2">
+                    <code dir="ltr" class="input flex h-9 min-w-0 flex-1 items-center truncate bg-surface font-mono text-[12.5px]" x-text="fresh && fresh.key"></code>
+                    <button type="button" class="btn btn-secondary h-9 shrink-0" @click="$copy(fresh.key, 'کلید API کپی شد.')"><i class="ti ti-copy text-[16px]"></i>کپی</button>
+                  </div>
+                </div>
+                <button type="button" class="icon-btn size-7" @click="fresh = null" aria-label="بستن"><i class="ti ti-x text-[15px]"></i></button>
+              </div>
+
+              <div class="mt-4 overflow-x-auto">
+                <table class="table min-w-[680px]">
+                  <thead>
+                    <tr>
+                      <th scope="col">نام</th>
+                      <th scope="col">کلید</th>
+                      <th scope="col">دسترسی‌ها</th>
+                      <th scope="col">آخرین استفاده</th>
+                      <th scope="col" class="w-12"><span class="sr-only">عملیات</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="k in keys" :key="k.id">
+                      <tr>
+                        <td class="whitespace-nowrap">
+                          <p class="font-medium" x-text="k.name"></p>
+                          <p class="mt-0.5 text-[11.5px] text-subtle">ساخته‌شده در <span dir="ltr" class="tabular-nums" x-text="k.created"></span></p>
+                        </td>
+                        <td>
+                          <div class="flex items-center gap-1">
+                            <code dir="ltr" class="rounded-md bg-fg/[.05] px-2 py-1 font-mono text-[12px] whitespace-nowrap" x-text="k.revealed ? k.key : mask(k.key)"></code>
+                            <button type="button" class="icon-btn size-7" @click="k.revealed = !k.revealed" :aria-label="k.revealed ? 'پنهان کردن کلید' : 'نمایش کلید'" :aria-pressed="String(k.revealed)"><i class="ti text-[16px]" :class="k.revealed ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                            <button type="button" class="icon-btn size-7" @click="$copy(k.key, 'کلید «' + k.name + '» کپی شد.')" :aria-label="'کپی کلید ' + k.name"><i class="ti ti-copy text-[16px]"></i></button>
+                          </div>
+                        </td>
+                        <td>
+                          <div class="flex flex-wrap gap-1">
+                            <template x-for="s in k.scopes" :key="s"><span class="badge badge-muted" x-text="scopeLabel(s)"></span></template>
+                          </div>
+                        </td>
+                        <td class="whitespace-nowrap text-muted">
+                          <span x-show="k.lastUsed" class="tabular-nums" dir="ltr" x-text="k.lastUsed"></span>
+                          <span x-show="!k.lastUsed" class="text-subtle">استفاده نشده</span>
+                        </td>
+                        <td class="text-end">
+                          <button type="button" class="icon-btn size-8 hover:bg-danger/10 hover:text-danger" data-tip="باطل کردن" @click="revoke(k)" :aria-label="'باطل کردن کلید ' + k.name"><i class="ti ti-ban text-[17px]"></i></button>
+                        </td>
+                      </tr>
+                    </template>
+                    <tr x-show="!keys.length" x-cloak>
+                      <td colspan="5">
+                        <div class="empty py-10">
+                          <span class="empty-icon"><i class="ti ti-key-off"></i></span>
+                          <p class="empty-title">هنوز کلیدی نساخته‌اید</p>
+                          <p class="empty-text">برای اتصال سرویس‌های دیگر به فروشگاه، یک کلید API بسازید.</p>
+                          <button type="button" class="btn btn-primary btn-sm mt-4" @click="openCreate()"><i class="ti ti-plus text-[16px]"></i>ساخت کلید</button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 class="card-title">وب‌هوک</h2>
+                  <p class="card-sub">با هر سفارش جدید، یک درخواست <span dir="ltr">POST</span> به این نشانی ارسال می‌شود.</p>
+                </div>
+              </div>
+              <form class="card-body space-y-4" @submit.prevent="saveWebhook()" novalidate>
+                <div>
+                  <label class="label" for="wh-url">نشانی مقصد</label>
+                  <input id="wh-url" type="url" dir="ltr" class="input text-left" x-model.trim="webhook.url" :class="webhook.error && 'is-invalid'" placeholder="https://erp.example.com/hooks/orders">
+                  <p x-show="webhook.error" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="webhook.error"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="wh-secret">کلید امضا</label>
+                  <div class="flex gap-2">
+                    <input id="wh-secret" dir="ltr" readonly class="input font-mono text-left text-[12.5px]" :value="webhook.show ? webhook.secret : mask(webhook.secret)">
+                    <button type="button" class="btn btn-secondary btn-icon shrink-0" @click="webhook.show = !webhook.show" :aria-label="webhook.show ? 'پنهان کردن کلید امضا' : 'نمایش کلید امضا'"><i class="ti text-[17px]" :class="webhook.show ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                    <button type="button" class="btn btn-secondary btn-icon shrink-0" @click="$copy(webhook.secret, 'کلید امضا کپی شد.')" aria-label="کپی کلید امضا"><i class="ti ti-copy text-[17px]"></i></button>
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-line pt-4">
+                  <button type="button" class="btn btn-secondary" @click="testWebhook()" :disabled="webhook.testing"><i class="ti text-[17px]" :class="webhook.testing ? 'ti-loader-2 animate-spin' : 'ti-send'"></i>ارسال درخواست آزمایشی</button>
+                  <button type="submit" class="btn btn-primary" :disabled="webhook.saving"><i class="ti text-[17px]" :class="webhook.saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>ذخیره</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Create key modal -->
+            <div x-show="create.open" x-cloak class="overlay" @keydown.escape="create.open = false">
+              <div x-show="create.open" x-transition.opacity class="overlay-backdrop" @click="create.open = false"></div>
+              <div x-show="create.open" x-trap.noscroll.inert="create.open"
+                   x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                   class="modal" role="dialog" aria-modal="true" aria-labelledby="key-title">
+                <div class="modal-header">
+                  <div>
+                    <h2 id="key-title" class="modal-title">ساخت کلید API</h2>
+                    <p class="mt-0.5 text-[12.5px] text-muted">فقط دسترسی‌هایی را بدهید که سرویس واقعاً لازم دارد.</p>
+                  </div>
+                  <button type="button" class="icon-btn size-8" @click="create.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+                </div>
+                <form id="key-form" class="modal-body space-y-4" @submit.prevent="generate()" novalidate>
+                  <div>
+                    <label class="label label-required" for="key-name">نام کلید</label>
+                    <input id="key-name" class="input" x-model.trim="create.name" :class="create.errors.name && 'is-invalid'" placeholder="مثلاً اتصال نرم‌افزار حسابداری">
+                    <p x-show="create.errors.name" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="create.errors.name"></span></p>
+                  </div>
+                  <fieldset>
+                    <legend class="label label-required">دسترسی‌ها</legend>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                      <template x-for="s in scopes" :key="s.id">
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2.5 text-[13px] transition hover:bg-fg/[.03]" :class="create.scopes.includes(s.id) && 'border-primary/40 bg-primary/[.04]'">
+                          <input type="checkbox" class="check" :value="s.id" x-model="create.scopes">
+                          <span x-text="s.label"></span>
+                        </label>
+                      </template>
+                    </div>
+                    <p x-show="create.errors.scopes" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="create.errors.scopes"></span></p>
+                  </fieldset>
+                  <div>
+                    <label class="label" for="key-exp">اعتبار</label>
+                    <select id="key-exp" class="input select" x-model="create.expiry">
+                      <option value="30">30 روز</option>
+                      <option value="90">90 روز</option>
+                      <option value="365">یک سال</option>
+                      <option value="0">بدون تاریخ انقضا</option>
+                    </select>
+                  </div>
+                </form>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" @click="create.open = false">انصراف</button>
+                  <button type="submit" form="key-form" class="btn btn-primary" :disabled="create.busy"><i class="ti text-[17px]" :class="create.busy ? 'ti-loader-2 animate-spin' : 'ti-key'"></i><span x-text="create.busy ? 'در حال ساخت…' : 'ساخت کلید'"></span></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= Danger zone ================= -->
+          <section id="danger" x-show="section === 'danger'" x-cloak class="card border-danger/40" x-data="dangerZone()" aria-labelledby="h-danger">
+            <div class="card-header-bordered border-danger/25">
+              <div>
+                <h2 id="h-danger" class="card-title text-danger">منطقه‌ی خطر</h2>
+                <p class="card-sub">کارهای این بخش روی کل فروشگاه اثر می‌گذارند. با دقت انجام دهید.</p>
+              </div>
+            </div>
+            <ul class="divide-y divide-line">
+              <li class="flex flex-wrap items-center gap-4 px-5 py-4">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-medium">خروجی کامل اطلاعات</p>
+                  <p class="mt-0.5 text-[12px] text-muted">محصولات، سفارش‌ها و مشتریان در یک فایل فشرده آماده و لینک آن ایمیل می‌شود.</p>
+                </div>
+                <button type="button" class="btn btn-secondary" @click="exportAll()" :disabled="exporting"><i class="ti text-[17px]" :class="exporting ? 'ti-loader-2 animate-spin' : 'ti-database-export'"></i>درخواست خروجی</button>
+              </li>
+              <li class="flex flex-wrap items-center gap-4 px-5 py-4">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-medium" id="dz-pause-label">بستن موقت فروشگاه</p>
+                  <p class="mt-0.5 text-[12px] text-muted">مشتریان صفحه‌ی «در حال به‌روزرسانی» را می‌بینند و سفارشی ثبت نمی‌شود.</p>
+                </div>
+                <button type="button" role="switch" class="switch" :class="paused && 'is-on'" :aria-checked="String(paused)" aria-labelledby="dz-pause-label" @click="togglePause()"><span class="switch-knob"></span></button>
+              </li>
+              <li class="flex flex-wrap items-center gap-4 px-5 py-4">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-medium">انتقال مالکیت</p>
+                  <p class="mt-0.5 text-[12px] text-muted">مالکیت فروشگاه به یکی دیگر از مدیران منتقل می‌شود و نقش شما به «مدیر فروشگاه» تغییر می‌کند.</p>
+                </div>
+                <button type="button" class="btn btn-danger-soft" @click="transfer()"><i class="ti ti-transfer text-[17px]"></i>انتقال مالکیت</button>
+              </li>
+              <li class="flex flex-wrap items-center gap-4 bg-danger/[.04] px-5 py-4">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-medium text-danger">حذف فروشگاه</p>
+                  <p class="mt-0.5 text-[12px] text-muted">همه‌ی اطلاعات پس از <span class="tabular-nums">30</span> روز برای همیشه پاک می‌شود و قابل بازگشت نیست.</p>
+                </div>
+                <button type="button" class="btn btn-danger" @click="del.open = true; del.text = ''"><i class="ti ti-trash text-[17px]"></i>حذف فروشگاه</button>
+              </li>
+            </ul>
+
+            <!-- Delete store modal -->
+            <div x-show="del.open" x-cloak class="overlay" @keydown.escape="del.open = false">
+              <div x-show="del.open" x-transition.opacity class="overlay-backdrop" @click="del.open = false"></div>
+              <div x-show="del.open" x-trap.noscroll.inert="del.open"
+                   x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                   class="modal max-w-md" role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-desc">
+                <div class="flex gap-4 p-5">
+                  <span class="grid size-11 shrink-0 place-items-center rounded-full bg-danger/10 text-danger"><i class="ti ti-alert-octagon text-[22px]"></i></span>
+                  <div class="min-w-0 flex-1">
+                    <h2 id="del-title" class="text-[15px] font-semibold">حذف فروشگاه «<span x-text="storeName"></span>»</h2>
+                    <p id="del-desc" class="mt-1.5 text-[13px] leading-6 text-muted">برای تأیید، نام فروشگاه را دقیقاً همان‌طور که نوشته شده وارد کنید.</p>
+                    <label class="sr-only" for="del-input">نام فروشگاه</label>
+                    <input id="del-input" class="input mt-3" x-model="del.text" :placeholder="storeName" autocomplete="off">
+                  </div>
+                </div>
+                <div class="modal-footer bg-canvas/50">
+                  <button type="button" class="btn btn-secondary" @click="del.open = false">انصراف</button>
+                  <button type="button" class="btn btn-danger" :disabled="del.text.trim() !== storeName || del.busy" @click="deleteStore()"><i class="ti text-[17px]" :class="del.busy ? 'ti-loader-2 animate-spin' : 'ti-trash'"></i>حذف دائمی</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ================= 2FA setup modal ================= -->
+      <div x-show="mfa.open" x-cloak class="overlay" @keydown.escape="mfa.open = false">
+        <div x-show="mfa.open" x-transition.opacity class="overlay-backdrop" @click="mfa.open = false"></div>
+        <div x-show="mfa.open" x-trap.noscroll.inert="mfa.open"
+             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal" role="dialog" aria-modal="true" aria-labelledby="mfa-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="mfa-title" class="modal-title" x-text="mfa.enabled && mfa.step === 3 ? 'کدهای بازیابی' : 'فعال‌سازی ورود دومرحله‌ای'"></h2>
+              <p class="mt-0.5 text-[12.5px] text-muted" x-show="!mfa.enabled">مرحله‌ی <span class="tabular-nums" x-text="mfa.step"></span> از <span class="tabular-nums">3</span></p>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="mfa.open = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+
+          <!-- Stepper -->
+          <ol class="flex items-center gap-2 border-b border-line px-5 py-3 text-[12px]" x-show="!mfa.enabled" aria-label="مراحل">
+            <template x-for="(t, i) in ['اسکن کد', 'تأیید کد', 'کدهای بازیابی']" :key="i">
+              <li class="flex flex-1 items-center gap-2" :aria-current="mfa.step === i + 1 ? 'step' : null">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold tabular-nums" :class="mfa.step > i + 1 ? 'bg-success text-white dark:text-canvas' : (mfa.step === i + 1 ? 'bg-primary text-primary-fg' : 'bg-fg/[.06] text-muted')">
+                  <i x-show="mfa.step > i + 1" class="ti ti-check text-[13px]"></i><span x-show="mfa.step <= i + 1" x-text="i + 1"></span>
+                </span>
+                <span class="truncate" :class="mfa.step === i + 1 ? 'font-medium text-fg' : 'text-muted'" x-text="t"></span>
+                <span x-show="i < 2" class="h-px flex-1 bg-line"></span>
+              </li>
+            </template>
+          </ol>
+
+          <div class="modal-body">
+            <!-- Step 1: QR -->
+            <div x-show="mfa.step === 1" class="space-y-4">
+              <p class="text-[13px] leading-7 text-muted">با اپلیکیشن احراز هویت (مثل Google Authenticator یا Microsoft Authenticator) این کد را اسکن کنید.</p>
+              <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                <div class="rounded-xl border border-line bg-white p-3" role="img" aria-label="کد QR نمونه برای اپلیکیشن احراز هویت" x-html="qr"></div>
+                <div class="min-w-0 flex-1 space-y-2">
+                  <p class="text-[12.5px] font-medium">اسکن نمی‌کنید؟ کلید را دستی وارد کنید:</p>
+                  <div class="flex gap-2">
+                    <code dir="ltr" class="input flex h-9 min-w-0 flex-1 items-center truncate font-mono text-[12.5px] tracking-wider" x-text="mfa.secret"></code>
+                    <button type="button" class="btn btn-secondary btn-icon h-9 shrink-0" @click="$copy(mfa.secret.replace(/ /g, ''), 'کلید مخفی کپی شد.')" aria-label="کپی کلید مخفی"><i class="ti ti-copy text-[17px]"></i></button>
+                  </div>
+                  <p class="help">نوع: مبتنی بر زمان (TOTP) · <span class="tabular-nums">6</span> رقمی</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2: verify -->
+            <div x-show="mfa.step === 2" class="space-y-4 text-center">
+              <span class="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-primary"><i class="ti ti-device-mobile-message text-[24px]"></i></span>
+              <p class="text-[13px] leading-7 text-muted">کد <span class="tabular-nums">6</span> رقمی نمایش‌داده‌شده در اپلیکیشن را وارد کنید.</p>
+              <div x-data="otpInput({ length: 6 })" x-model="mfa.code" data-ui="otp" @otp-complete="verifyMfa()" x-effect="invalid = !!mfa.error" id="mfa-otp"></div>
+              <p x-show="mfa.error" class="help-error justify-center"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="mfa.error"></span></p>
+              <p class="text-[11.5px] text-subtle">برای آزمایش، هر کدی به‌جز <span dir="ltr" class="tabular-nums">000000</span> پذیرفته می‌شود.</p>
+            </div>
+
+            <!-- Step 3: recovery codes -->
+            <div x-show="mfa.step === 3" class="space-y-4">
+              <div class="alert alert-warning">
+                <i class="ti ti-alert-triangle text-[20px] text-warning"></i>
+                <div class="flex-1">
+                  <p class="alert-title text-warning">این کدها را در جای امنی نگه دارید</p>
+                  <p class="alert-body">اگر به گوشی خود دسترسی نداشتید، با هر کدام از این کدها یک بار می‌توانید وارد شوید.</p>
+                </div>
+              </div>
+              <ul class="grid grid-cols-2 gap-2 rounded-lg border border-line bg-canvas p-4 font-mono text-[13px] tabular-nums" dir="ltr" aria-label="کدهای بازیابی">
+                <template x-for="c in mfa.codes" :key="c"><li class="text-center" x-text="c"></li></template>
+              </ul>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" @click="$copy(mfa.codes.join('\n'), 'کدهای بازیابی کپی شد.')"><i class="ti ti-copy text-[16px] text-muted"></i>کپی همه</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="downloadCodes()"><i class="ti ti-download text-[16px] text-muted"></i>دانلود فایل متنی</button>
+                <button type="button" class="btn btn-ghost btn-sm" x-show="mfa.enabled" @click="regenCodes()"><i class="ti ti-refresh text-[16px]"></i>ساخت کدهای جدید</button>
+              </div>
+              <label x-show="!mfa.enabled" class="flex items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" x-model="mfa.saved">کدها را ذخیره کرده‌ام.</label>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary me-auto" x-show="mfa.step === 2 && !mfa.enabled" @click="mfa.step = 1">مرحله‌ی قبل</button>
+            <button type="button" class="btn btn-primary" x-show="mfa.step === 1" @click="mfa.step = 2; $nextTick(() => { const b = document.querySelector('#mfa-otp input'); b && b.focus(); })">ادامه<i class="ti ti-arrow-left text-[17px]"></i></button>
+            <button type="button" class="btn btn-primary" x-show="mfa.step === 2" :disabled="mfa.code.length < 6 || mfa.verifying" @click="verifyMfa()"><i class="ti text-[17px]" :class="mfa.verifying ? 'ti-loader-2 animate-spin' : 'ti-check'"></i>تأیید کد</button>
+            <button type="button" class="btn btn-primary" x-show="mfa.step === 3 && !mfa.enabled" :disabled="!mfa.saved" @click="finishMfa()"><i class="ti ti-shield-check text-[17px]"></i>پایان و فعال‌سازی</button>
+            <button type="button" class="btn btn-primary" x-show="mfa.step === 3 && mfa.enabled" @click="mfa.open = false">بستن</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const SECTIONS = [
+      { id: 'general', label: 'عمومی', hint: 'اطلاعات و لوگوی فروشگاه', icon: 'building-store' },
+      { id: 'account', label: 'حساب کاربری', hint: 'پروفایل و تصویر شما', icon: 'user-circle' },
+      { id: 'security', label: 'امنیت', hint: 'رمز، ورود دومرحله‌ای و نشست‌ها', icon: 'shield-lock' },
+      { id: 'notifications', label: 'اعلان‌ها', hint: 'ایمیل، پیامک و اعلان پنل', icon: 'bell' },
+      { id: 'payments', label: 'درگاه‌های پرداخت', hint: 'درگاه اینترنتی و پرداخت در محل', icon: 'credit-card' },
+      { id: 'shipping', label: 'روش‌های ارسال', hint: 'هزینه و زمان تحویل', icon: 'truck-delivery' },
+      { id: 'api', label: 'کلیدهای API', hint: 'اتصال سرویس‌های دیگر', icon: 'api' },
+      { id: 'danger', label: 'منطقه‌ی خطر', hint: 'بستن، انتقال یا حذف فروشگاه', icon: 'alert-octagon' },
+    ];
+    const CITY_OPTIONS = ['تهران', 'کرج', 'اصفهان', 'شیراز', 'مشهد', 'تبریز', 'رشت', 'قم', 'اهواز', 'کرمان', 'یزد', 'همدان']
+      .map((c) => ({ value: c, label: c }));
+
+    /** Section form with dirty tracking, validation hook and simulated save. */
+    function sectionForm(initial, ext = {}) {
+      return Arman.compose({
+        f: JSON.parse(JSON.stringify(initial)),
+        base: JSON.stringify(initial),
+        saving: false,
+        errors: {},
+        over: false,
+        get dirty() { return JSON.stringify(this.f) !== this.base; },
+        validate() { return {}; },
+        async save(title = 'تغییرات ذخیره شد') {
+          this.errors = this.validate();
+          if (Object.keys(this.errors).length) {
+            notify('error', 'فرم کامل نیست', 'لطفاً موارد مشخص‌شده را اصلاح کنید.');
+            this.$nextTick(() => { const el = this.$root.querySelector('.is-invalid'); el && el.focus(); });
+            return;
+          }
+          this.saving = true;
+          await sleep(800);
+          this.base = JSON.stringify(this.f);
+          this.saving = false;
+          notify('success', title, 'تغییرات با موفقیت اعمال شد.');
+        },
+        reset() { this.f = JSON.parse(this.base); this.errors = {}; },
+        readImage(file, key) {
+          if (!file) return;
+          if (!file.type.startsWith('image/')) { this.errors = { ...this.errors, [key]: 'فقط فایل تصویری پذیرفته می‌شود.' }; return; }
+          if (file.size > 2 * 1024 * 1024) { this.errors = { ...this.errors, [key]: 'حجم تصویر نباید بیشتر از 2 مگابایت باشد.' }; return; }
+          const r = new FileReader();
+          r.onload = () => { this.f[key] = r.result; this.errors = { ...this.errors, [key]: '' }; };
+          r.readAsDataURL(file);
+        },
+        pickImage(e, key) { this.readImage(e.target.files[0], key); e.target.value = ''; },
+        dropImage(e, key) { this.readImage(e.dataTransfer.files[0], key); },
+      }, ext);
+    }
+
+    /* ---------- Page ---------- */
+    function settingsPage() {
+      return {
+        tones: TONES,
+        sections: SECTIONS,
+        cityOptions: CITY_OPTIONS,
+        section: 'general',
+        mfa: { open: false, enabled: false, step: 1, code: '', error: '', verifying: false, saved: false, since: '', secret: '', codes: [] },
+        qr: '',
+        sessions: [
+          { id: 1, device: 'لپ‌تاپ مک‌بوک', browser: 'کروم 131', city: 'تهران', ip: '5.120.44.18', icon: 'device-laptop', current: true },
+          { id: 2, device: 'گوشی آیفون', browser: 'اپلیکیشن آرمان', city: 'تهران', ip: '5.120.44.30', icon: 'device-mobile', last: '2 ساعت پیش' },
+          { id: 3, device: 'رایانه‌ی ویندوزی دفتر', browser: 'فایرفاکس 133', city: 'کرج', ip: '91.98.12.7', icon: 'device-desktop', last: 'دیروز، 18:40' },
+          { id: 4, device: 'تبلت اندرویدی', browser: 'کروم 130', city: 'اصفهان', ip: '2.180.33.201', icon: 'device-tablet', last: '1405/09/04' },
+        ],
+
+        init() {
+          const pick = () => { const h = location.hash.slice(1); if (SECTIONS.some((s) => s.id === h)) this.section = h; };
+          pick();
+          window.addEventListener('hashchange', pick);
+          this.$watch('section', (v) => {
+            if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+            if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        },
+        go(id) { this.section = id; },
+
+        /* --- two-factor --- */
+        startMfa() {
+          const rnd = seeded(Date.now() % 100000 + 7);
+          const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ234567';
+          this.mfa.secret = Array.from({ length: 16 }, () => abc[Math.floor(rnd() * abc.length)]).join('').replace(/(.{4})/g, '$1 ').trim();
+          this.qr = qrSvg(this.mfa.secret);
+          Object.assign(this.mfa, { open: true, step: 1, code: '', error: '', saved: false, codes: recoveryCodes() });
+        },
+        async verifyMfa() {
+          if (this.mfa.code.length < 6 || this.mfa.verifying) return;
+          this.mfa.verifying = true; this.mfa.error = '';
+          await sleep(700);
+          this.mfa.verifying = false;
+          if (this.mfa.code === '000000') { this.mfa.error = 'کد واردشده درست نیست. کد تازه‌ی اپلیکیشن را وارد کنید.'; return; }
+          this.mfa.step = 3;
+        },
+        finishMfa() {
+          Object.assign(this.mfa, { enabled: true, open: false, since: Jalali.todayStr() });
+          notify('success', 'ورود دومرحله‌ای فعال شد', 'از ورود بعدی، کد اپلیکیشن هم از شما خواسته می‌شود.');
+        },
+        async disableMfa() {
+          const ok = await Arman.confirm({ title: 'غیرفعال کردن ورود دومرحله‌ای', message: 'با این کار امنیت حساب شما کمتر می‌شود و فقط رمز عبور برای ورود کافی است.', confirmText: 'غیرفعال کن', icon: 'shield-off' });
+          if (!ok) return;
+          this.mfa.enabled = false;
+          notify('warning', 'ورود دومرحله‌ای غیرفعال شد', 'توصیه می‌کنیم هرچه زودتر دوباره آن را فعال کنید.');
+        },
+        regenCodes() { this.mfa.codes = recoveryCodes(); notify('info', 'کدهای جدید ساخته شد', 'کدهای قبلی دیگر کار نمی‌کنند.'); },
+        downloadCodes() {
+          const text = 'Arman recovery codes\n' + Jalali.todayStr() + '\n\n' + this.mfa.codes.join('\n') + '\n';
+          const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+          const a = document.createElement('a'); a.href = url; a.download = 'arman-recovery-codes.txt';
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+
+        /* --- sessions --- */
+        async revokeSession(s) {
+          const ok = await Arman.confirm({ title: 'خروج از ' + s.device, message: 'این دستگاه فوراً از حساب شما خارج می‌شود و برای ورود دوباره به رمز عبور نیاز دارد.', confirmText: 'خروج از دستگاه', icon: 'logout' });
+          if (!ok) return;
+          this.sessions = this.sessions.filter((x) => x.id !== s.id);
+          notify('success', 'نشست بسته شد', s.device + ' از حساب شما خارج شد.');
+        },
+        async revokeOthers() {
+          const n = this.sessions.length - 1;
+          const ok = await Arman.confirm({ title: 'خروج از همه‌ی دستگاه‌های دیگر', message: n + ' نشست دیگر بسته می‌شود. فقط همین دستگاه وارد می‌ماند.', confirmText: 'خروج از همه', icon: 'logout' });
+          if (!ok) return;
+          this.sessions = this.sessions.filter((x) => x.current);
+          notify('success', 'نشست‌ها بسته شد', 'از همه‌ی دستگاه‌های دیگر خارج شدید.');
+        },
+      };
+    }
+
+    function generalForm() {
+      return sectionForm({
+        logo: '', name: 'فروشگاه گیم‌سرا', slogan: 'مرجع تخصصی کنسول، بازی و لوازم جانبی',
+        url: 'https://gamesara.example.com', email: 'support@example.com', phone: '021-88771234', postal: '1969714313',
+        address: 'تهران، خیابان ولیعصر، بالاتر از میدان ونک، پلاک 2140، طبقه‌ی سوم', currency: 'IRT', tz: 'Asia/Tehran', calendar: 'jalali',
+      }, {
+        validate() {
+          const e = {};
+          if (!this.f.name) e.name = 'نام فروشگاه را وارد کنید.';
+          if (!/^https?:\/\/[^\s.]+\.[^\s]+$/.test(this.f.url)) e.url = 'نشانی باید با https:// شروع شود، مثل https://example.com';
+          if (!Arman.isEmail(this.f.email)) e.email = 'قالب ایمیل درست نیست.';
+          if (this.f.postal && !/^\d{10}$/.test(this.f.postal)) e.postal = 'کد پستی باید 10 رقم باشد.';
+          return e;
+        },
+      });
+    }
+
+    function accountForm() {
+      return sectionForm({
+        avatar: '', first: 'علی', last: 'رضایی', email: 'ali.rezaei@example.com', mobile: '09121234567',
+        title: 'مدیر کل', lang: 'fa', bio: 'مسئول عملیات و توسعه‌ی فروشگاه از سال 1398.',
+      }, {
+        validate() {
+          const e = {};
+          if (!this.f.first) e.first = 'نام را وارد کنید.';
+          if (!this.f.last) e.last = 'نام خانوادگی را وارد کنید.';
+          if (!Arman.isEmail(this.f.email)) e.email = 'قالب ایمیل درست نیست.';
+          if (this.f.mobile && !Arman.isMobile(this.f.mobile)) e.mobile = 'شماره‌ی همراه باید 11 رقم باشد و با 09 شروع شود.';
+          return e;
+        },
+      });
+    }
+
+    function passwordForm() {
+      return {
+        f: { current: '', next: '', confirm: '' },
+        show: { current: false, next: false },
+        errors: {},
+        saving: false,
+        rules: [
+          { label: 'دست‌کم 8 کاراکتر', ok: (p) => p.length >= 8 },
+          { label: 'حروف کوچک و بزرگ انگلیسی', ok: (p) => /[a-z]/.test(p) && /[A-Z]/.test(p) },
+          { label: 'دست‌کم یک عدد', ok: (p) => /\d/.test(p) },
+          { label: 'دست‌کم یک نماد مثل ! یا @', ok: (p) => /[^A-Za-z0-9]/.test(p) },
+        ],
+        get strength() { return Arman.passwordStrength(this.f.next); },
+        async submit() {
+          const e = {};
+          if (!this.f.current) e.current = 'رمز عبور فعلی را وارد کنید.';
+          if (!this.f.next) e.next = 'رمز عبور جدید را وارد کنید.';
+          else if (this.strength.score < 3) e.next = 'رمز جدید ضعیف است. شرایط سمت مقابل را رعایت کنید.';
+          else if (this.f.next === this.f.current) e.next = 'رمز جدید باید با رمز فعلی فرق داشته باشد.';
+          if (this.f.next && this.f.confirm !== this.f.next) e.confirm = 'تکرار رمز با رمز جدید یکسان نیست.';
+          this.errors = e;
+          if (Object.keys(e).length) { this.$nextTick(() => { const el = this.$root.querySelector('.is-invalid'); el && el.focus(); }); return; }
+          this.saving = true;
+          await sleep(900);
+          this.saving = false;
+          this.f = { current: '', next: '', confirm: '' };
+          notify('success', 'رمز عبور تغییر کرد', 'از دستگاه‌های دیگر خارج شدید.');
+        },
+      };
+    }
+
+    function notifForm() {
+      const groups = [
+        { label: 'سفارش‌ها', events: [
+          { id: 'newOrder', label: 'ثبت سفارش جدید', hint: 'هر بار که مشتری سفارشی را پرداخت کند' },
+          { id: 'failedPay', label: 'پرداخت ناموفق', hint: 'وقتی تراکنش در درگاه رد شود' },
+          { id: 'returnReq', label: 'درخواست مرجوعی', hint: 'وقتی مشتری درخواست بازگشت کالا بدهد' },
+        ]},
+        { label: 'انبار و محصولات', events: [
+          { id: 'lowStock', label: 'کمبود موجودی', hint: 'وقتی موجودی به حد هشدار برسد' },
+          { id: 'newReview', label: 'نظر جدید', hint: 'نظرهایی که منتظر تأیید هستند' },
+        ]},
+        { label: 'حساب و امنیت', events: [
+          { id: 'newLogin', label: 'ورود از دستگاه جدید', hint: 'برای جلوگیری از دسترسی ناخواسته' },
+          { id: 'weekly', label: 'گزارش هفتگی فروش', hint: 'شنبه‌ها ساعت 9 صبح' },
+        ]},
+      ];
+      const channels = [
+        { id: 'email', label: 'ایمیل', icon: 'mail' },
+        { id: 'sms', label: 'پیامک', icon: 'message' },
+        { id: 'panel', label: 'اعلان پنل', icon: 'bell' },
+      ];
+      const preset = { newOrder: [1, 0, 1], failedPay: [1, 1, 1], returnReq: [1, 0, 1], lowStock: [1, 0, 1], newReview: [0, 0, 1], newLogin: [1, 1, 0], weekly: [1, 0, 0] };
+      const f = {};
+      Object.entries(preset).forEach(([k, v]) => { f[k] = { email: !!v[0], sms: !!v[1], panel: !!v[2] }; });
+      const events = groups.flatMap((g) => g.events);
+      return sectionForm(f, {
+        groups, channels,
+        quiet: { on: true, from: '23:00', to: '08:00' },
+        colState(c) { const v = events.map((e) => this.f[e.id][c]); return v.every(Boolean) ? 'all' : v.some(Boolean) ? 'some' : 'none'; },
+        setCol(c, val) { events.forEach((e) => { this.f[e.id][c] = val; }); },
+      });
+    }
+
+    function paymentsForm() {
+      return sectionForm({
+        gateways: [
+          { id: 'behpardakht', name: 'درگاه به‌پرداخت ملت', desc: 'پرداخت با همه‌ی کارت‌های عضو شتاب', icon: 'building-bank', tone: 'danger', fee: 'رایگان', enabled: true, configured: true, sandbox: false, merchant: 'MLT-55120934', terminal: '4458120' },
+          { id: 'sep', name: 'درگاه سامان کیش', desc: 'تسویه‌ی خودکار روزانه به حساب فروشگاه', icon: 'credit-card', tone: 'info', fee: 'رایگان', enabled: true, configured: true, sandbox: false, merchant: 'SEP-10293847', terminal: '12093384' },
+          { id: 'wallet', name: 'کیف پول فروشگاه', desc: 'پرداخت از اعتبار حساب مشتری', icon: 'wallet', tone: 'success', fee: 'رایگان', enabled: true, configured: true, sandbox: false, merchant: 'WALLET-INTERNAL', terminal: '' },
+          { id: 'bnpl', name: 'خرید اقساطی', desc: 'پرداخت در 4 قسط بدون کارمزد برای مشتری', icon: 'calendar-dollar', tone: 'warning', fee: '4.5 درصد', enabled: false, configured: false, sandbox: true, merchant: '', terminal: '' },
+        ],
+        cod: { enabled: true, max: 20000000, cities: ['تهران', 'کرج'] },
+      }, {
+        cfg: { open: false, id: '', name: '', merchant: '', terminal: '', sandbox: false, error: '', testing: false },
+        get callbackUrl() { return 'https://gamesara.example.com/payment/callback/' + this.cfg.id; },
+        toggleGateway(g) {
+          if (!g.enabled && !g.configured) { this.configure(g); notify('info', 'ابتدا درگاه را پیکربندی کنید', 'برای فعال‌سازی «' + g.name + '» اطلاعات اتصال لازم است.'); return; }
+          g.enabled = !g.enabled;
+        },
+        configure(g) { this.cfg = { open: true, id: g.id, name: g.name, merchant: g.merchant, terminal: g.terminal, sandbox: g.sandbox, error: '', testing: false }; this.$nextTick(() => document.getElementById('cfg-merchant').focus()); },
+        async testConnection() {
+          if (!this.cfg.merchant) { this.cfg.error = 'برای آزمایش، شناسه‌ی پذیرنده را وارد کنید.'; return; }
+          this.cfg.testing = true; await sleep(1000); this.cfg.testing = false;
+          notify('success', 'اتصال برقرار است', 'درگاه با موفقیت پاسخ داد.');
+        },
+        saveConfig() {
+          if (this.cfg.merchant.length < 6) { this.cfg.error = 'شناسه‌ی پذیرنده دست‌کم 6 کاراکتر است.'; return; }
+          const g = this.f.gateways.find((x) => x.id === this.cfg.id);
+          Object.assign(g, { merchant: this.cfg.merchant, terminal: this.cfg.terminal, sandbox: this.cfg.sandbox, configured: true });
+          this.cfg.open = false;
+          notify('info', 'پیکربندی اعمال شد', 'برای نهایی شدن، تنظیمات پرداخت را ذخیره کنید.');
+        },
+      });
+    }
+
+    function shippingForm() {
+      return sectionForm({
+        methods: [
+          { id: 'express', name: 'پست پیشتاز', area: 'سراسر کشور', icon: 'mailbox', cost: 95000, eta: '2-4', enabled: true },
+          { id: 'courier', name: 'پیک موتوری', area: 'فقط تهران و کرج', icon: 'motorbike', cost: 120000, eta: 'same', enabled: true },
+          { id: 'tipax', name: 'باربری', area: 'کالاهای حجیم، سراسر کشور', icon: 'truck-delivery', cost: 250000, eta: '3-7', enabled: true },
+          { id: 'pickup', name: 'تحویل حضوری از فروشگاه', area: 'شعبه‌ی ونک، تهران', icon: 'building-store', cost: 0, eta: 'same', enabled: false },
+        ],
+        freeAbove: 15000000,
+        origin: 'تهران',
+      });
+    }
+
+    function apiKeys() {
+      const scopes = [
+        { id: 'products:read', label: 'خواندن محصولات' },
+        { id: 'products:write', label: 'ویرایش محصولات' },
+        { id: 'orders:read', label: 'خواندن سفارش‌ها' },
+        { id: 'orders:write', label: 'ویرایش سفارش‌ها' },
+        { id: 'customers:read', label: 'خواندن مشتریان' },
+        { id: 'reports:read', label: 'خواندن گزارش‌ها' },
+      ];
+      return {
+        scopes,
+        keys: [
+          { id: 1, name: 'اتصال انبار مرکزی', key: 'ak_live_7Fq2xP9mL4vR8sT1wZ6nB3cY', scopes: ['products:read', 'products:write'], created: '1405/06/02', lastUsed: '1405/09/11 10:40', revealed: false },
+          { id: 2, name: 'نرم‌افزار حسابداری', key: 'ak_live_K3dH8jN2pQ5rW9tV1xA7mE4u', scopes: ['orders:read', 'reports:read'], created: '1405/07/15', lastUsed: '1405/09/10 23:05', revealed: false },
+          { id: 3, name: 'اپلیکیشن موبایل', key: 'ak_live_Z9bC4fG7hJ2kL5mN8pQ1rS6t', scopes: ['products:read', 'orders:read', 'orders:write', 'customers:read'], created: '1405/08/28', lastUsed: '', revealed: false },
+        ],
+        fresh: null,
+        create: { open: false, name: '', scopes: [], expiry: '90', errors: {}, busy: false },
+        webhook: { url: 'https://erp.example.com/hooks/orders', secret: 'whsec_3Jx8Lq2Vn7Rt5Kp9Mz4Yb6Wc', show: false, error: '', testing: false, saving: false },
+        mask(k) { return k.slice(0, 8) + '•'.repeat(12) + k.slice(-4); },
+        scopeLabel(id) { const s = scopes.find((x) => x.id === id); return s ? s.label : id; },
+        openCreate() {
+          this.create = { open: true, name: '', scopes: ['products:read'], expiry: '90', errors: {}, busy: false };
+          this.$nextTick(() => document.getElementById('key-name').focus());
+        },
+        async generate() {
+          const e = {};
+          if (!this.create.name) e.name = 'برای کلید یک نام بنویسید تا بعداً آن را بشناسید.';
+          if (!this.create.scopes.length) e.scopes = 'دست‌کم یک دسترسی انتخاب کنید.';
+          this.create.errors = e;
+          if (Object.keys(e).length) return;
+          this.create.busy = true;
+          await sleep(700);
+          const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+          const key = 'ak_live_' + Array.from({ length: 24 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+          const k = { id: Date.now(), name: this.create.name, key, scopes: [...this.create.scopes], created: Jalali.todayStr(), lastUsed: '', revealed: false };
+          this.keys = [k, ...this.keys];
+          this.fresh = { name: k.name, key };
+          this.create.open = false;
+          notify('success', 'کلید API ساخته شد', 'کلید را همین حالا کپی و ذخیره کنید.');
+        },
+        async revoke(k) {
+          const ok = await Arman.confirm({ title: 'باطل کردن کلید «' + k.name + '»', message: 'سرویس‌هایی که از این کلید استفاده می‌کنند فوراً قطع می‌شوند. این کار برگشت‌پذیر نیست.', confirmText: 'باطل کردن کلید', icon: 'key-off' });
+          if (!ok) return;
+          this.keys = this.keys.filter((x) => x.id !== k.id);
+          if (this.fresh && this.fresh.key === k.key) this.fresh = null;
+          notify('success', 'کلید باطل شد', 'کلید «' + k.name + '» دیگر کار نمی‌کند.');
+        },
+        async testWebhook() {
+          this.webhook.testing = true; await sleep(900); this.webhook.testing = false;
+          notify('success', 'درخواست آزمایشی ارسال شد', 'سرور مقصد با کد 200 پاسخ داد.');
+        },
+        async saveWebhook() {
+          this.webhook.error = this.webhook.url && !/^https:\/\/[^\s.]+\.[^\s]+$/.test(this.webhook.url) ? 'نشانی باید با https:// شروع شود.' : '';
+          if (this.webhook.error) return;
+          this.webhook.saving = true; await sleep(700); this.webhook.saving = false;
+          notify('success', 'وب‌هوک ذخیره شد', 'رویدادهای سفارش به این نشانی ارسال می‌شود.');
+        },
+      };
+    }
+
+    function dangerZone() {
+      return {
+        storeName: 'فروشگاه گیم‌سرا',
+        paused: false,
+        exporting: false,
+        del: { open: false, text: '', busy: false },
+        async exportAll() {
+          this.exporting = true; await sleep(1200); this.exporting = false;
+          notify('success', 'درخواست ثبت شد', 'لینک دانلود تا چند دقیقه‌ی دیگر به ایمیل شما ارسال می‌شود.');
+        },
+        async togglePause() {
+          if (!this.paused) {
+            const ok = await Arman.confirm({ title: 'بستن موقت فروشگاه', message: 'تا وقتی فروشگاه را دوباره باز نکنید، مشتریان نمی‌توانند خرید کنند.', confirmText: 'بستن فروشگاه', tone: 'warning', icon: 'lock' });
+            if (!ok) return;
+          }
+          this.paused = !this.paused;
+          notify(this.paused ? 'warning' : 'success', this.paused ? 'فروشگاه بسته شد' : 'فروشگاه باز شد', this.paused ? 'صفحه‌ی «در حال به‌روزرسانی» به مشتریان نمایش داده می‌شود.' : 'مشتریان دوباره می‌توانند خرید کنند.');
+        },
+        async transfer() {
+          const ok = await Arman.confirm({ title: 'انتقال مالکیت به مهسا یوسفی', message: 'پس از تأیید او، مالکیت فروشگاه منتقل می‌شود و شما نقش «مدیر فروشگاه» را می‌گیرید.', confirmText: 'ارسال درخواست انتقال', icon: 'transfer' });
+          if (ok) notify('info', 'درخواست انتقال ارسال شد', 'مهسا یوسفی باید درخواست را از ایمیل خود تأیید کند.');
+        },
+        async deleteStore() {
+          this.del.busy = true; await sleep(1000);
+          this.del = { open: false, text: '', busy: false };
+          notify('error', 'فروشگاه در صف حذف قرار گرفت', 'تا 30 روز آینده می‌توانید با تماس با پشتیبانی آن را بازگردانید.');
+        },
+      };
+    }
+
+    /* ---------- Page-only helpers ---------- */
+    function recoveryCodes() {
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 10 }, () => {
+        const p = () => Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+        return p() + '-' + p();
+      });
+    }
+
+    /** Decorative QR-style placeholder (not a real QR code). */
+    function qrSvg(seed) {
+      const n = 25, s = 6;
+      let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) % 2147483647;
+      const rnd = seeded(h || 1);
+      const finder = (x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+      let cells = '';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!finder(x, y) && rnd() > 0.52) cells += `<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}"/>`;
+      const eye = (x, y) => `<rect x="${x * s}" y="${y * s}" width="${7 * s}" height="${7 * s}" fill="#000"/><rect x="${(x + 1) * s}" y="${(y + 1) * s}" width="${5 * s}" height="${5 * s}" fill="#fff"/><rect x="${(x + 2) * s}" y="${(y + 2) * s}" width="${3 * s}" height="${3 * s}" fill="#000"/>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 ${n * s} ${n * s}" aria-hidden="true"><g fill="#000">${cells}</g>${eye(0, 0)}${eye(n - 7, 0)}${eye(0, n - 7)}</svg>`;
+    }
+  </script>
+</body>
+</html>

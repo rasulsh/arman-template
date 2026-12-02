@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حالت‌های خالی و خطا · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="empty-states">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="statesPage()">
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">حالت‌های خالی، خطا و بارگذاری</h1>
+          <p class="page-sub">نمونه‌ی آماده برای وقتی که داده‌ای نیست، مشکلی پیش آمده یا محتوا در حال بارگذاری است.</p>
+        </div>
+        <div class="page-actions">
+          <span class="badge" :class="online ? 'badge-success' : 'badge-danger'" role="status">
+            <span class="size-1.5 rounded-full bg-current"></span><span x-text="online ? 'اتصال برقرار است' : 'بدون اتصال'"></span>
+          </span>
+          <button type="button" class="btn btn-secondary" @click="replayLoading()"><i class="ti ti-player-play text-[17px] text-muted"></i>نمایش دوباره‌ی بارگذاری</button>
+        </div>
+      </section>
+
+      <!-- ===================== Empty & error states ===================== -->
+      <section class="grid gap-6 lg:grid-cols-2" aria-label="حالت‌های خالی و خطا">
+
+        <!-- 1. First use -->
+        <article class="card flex flex-col">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">اولین استفاده</h2>
+              <p class="card-sub">وقتی هنوز هیچ محصولی ثبت نشده است</p>
+            </div>
+            <span class="badge badge-primary">شروع کار</span>
+          </div>
+          <div class="empty flex-1">
+            <div class="relative h-24 w-32" aria-hidden="true">
+              <span class="absolute inset-x-3 top-3 bottom-0 rounded-xl border border-dashed border-line-strong bg-canvas"></span>
+              <span class="absolute start-0 top-0 grid size-12 place-items-center rounded-xl border border-line bg-surface text-subtle shadow-card -rotate-6"><i class="ti ti-photo text-[22px]"></i></span>
+              <span class="absolute end-0 top-5 grid size-12 place-items-center rounded-xl border border-line bg-surface text-subtle shadow-card rotate-6"><i class="ti ti-tag text-[22px]"></i></span>
+              <span class="absolute bottom-0 left-1/2 grid size-14 -translate-x-1/2 place-items-center rounded-2xl bg-primary text-primary-fg shadow-pop"><i class="ti ti-package text-[26px]"></i></span>
+            </div>
+            <h3 class="empty-title">هنوز محصولی ثبت نکرده‌اید</h3>
+            <p class="empty-text">نخستین محصول را اضافه کنید تا فروشگاه شما آماده‌ی فروش شود. می‌توانید محصولات را از فایل اکسل هم وارد کنید.</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+              <a href="product-edit.html" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>افزودن نخستین محصول</a>
+              <button type="button" class="btn btn-secondary" @click="notify('info', 'وارد کردن از فایل', 'فایل CSV را از بخش محصولات بارگذاری کنید.')"><i class="ti ti-file-import text-[17px] text-muted"></i>وارد کردن از فایل</button>
+            </div>
+            <a href="style-guide.html" class="link mt-4 text-[12.5px]">راهنمای شروع سریع</a>
+          </div>
+        </article>
+
+        <!-- 2. No search results -->
+        <article class="card flex flex-col">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">نتیجه‌ای پیدا نشد</h2>
+              <p class="card-sub">جستجو کنید؛ برای عبارت بی‌نتیجه حالت خالی نمایش داده می‌شود</p>
+            </div>
+          </div>
+          <div class="px-5 pt-4">
+            <div class="relative">
+              <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+              <input type="search" class="input h-9 ps-9" x-model.debounce.150ms="search" placeholder="جستجوی محصول…" aria-label="جستجوی محصول">
+            </div>
+          </div>
+          <ul x-show="results.length" class="flex-1 divide-y divide-line px-5 py-2">
+            <template x-for="p in results" :key="p.name">
+              <li class="flex items-center gap-3 py-2.5 text-[13px]">
+                <span class="grid size-9 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[18px]" :class="'ti-' + p.icon"></i></span>
+                <span class="flex-1 truncate font-medium" x-text="p.name"></span>
+                <span class="tabular-nums text-muted" dir="ltr" x-text="fmt(p.price)"></span><span class="text-[11.5px] text-subtle">تومان</span>
+              </li>
+            </template>
+          </ul>
+          <div x-show="!results.length" x-cloak class="empty flex-1 py-10">
+            <div class="empty-icon"><i class="ti ti-file-search"></i></div>
+            <h3 class="empty-title">نتیجه‌ای برای «<span x-text="search"></span>» پیدا نشد</h3>
+            <p class="empty-text">املای عبارت را بررسی کنید یا کلمه‌ی کلی‌تری مثل «دسته» یا «کنسول» را امتحان کنید.</p>
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" @click="search = ''"><i class="ti ti-x text-[15px]"></i>پاک کردن جستجو</button>
+              <template x-for="s in ['کنسول', 'هدست', 'گیفت کارت']" :key="s">
+                <button type="button" class="btn btn-ghost btn-sm" @click="search = s" x-text="s"></button>
+              </template>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. No permission -->
+        <article class="card flex flex-col">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">نبود دسترسی</h2>
+              <p class="card-sub">کاربر نقش لازم برای دیدن این بخش را ندارد</p>
+            </div>
+            <span class="badge badge-warning"><span dir="ltr" class="tabular-nums">403</span></span>
+          </div>
+          <div class="empty flex-1">
+            <div class="relative" aria-hidden="true">
+              <div class="empty-icon bg-warning/10 text-warning"><i class="ti ti-lock"></i></div>
+              <span class="absolute -end-2 -bottom-2 grid size-7 place-items-center rounded-full border border-line bg-surface text-muted shadow-card"><i class="ti ti-user-x text-[14px]"></i></span>
+            </div>
+            <h3 class="empty-title">به گزارش‌های مالی دسترسی ندارید</h3>
+            <p class="empty-text">نقش فعلی شما «پشتیبان فروش» است. برای دیدن این بخش، از مدیر فروشگاه دسترسی «مالی و حسابداری» را درخواست کنید.</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+              <button type="button" class="btn btn-primary" :disabled="access !== 'idle'" @click="requestAccess()">
+                <i class="ti text-[17px]" :class="access === 'sending' ? 'ti-loader-2 animate-spin' : access === 'sent' ? 'ti-check' : 'ti-send'"></i>
+                <span x-text="access === 'sending' ? 'در حال ارسال…' : access === 'sent' ? 'درخواست فرستاده شد' : 'درخواست دسترسی'"></span>
+              </button>
+              <a href="roles.html" class="btn btn-secondary">مشاهده‌ی نقش‌ها</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. Offline -->
+        <article class="card flex flex-col">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">قطع اتصال</h2>
+              <p class="card-sub">وقتی ارتباط با اینترنت یا سرور برقرار نیست</p>
+            </div>
+            <span class="badge badge-muted">آفلاین</span>
+          </div>
+          <div class="empty flex-1">
+            <div class="relative grid size-20 place-items-center" aria-hidden="true">
+              <span class="absolute inset-0 rounded-full border border-dashed border-line-strong"></span>
+              <span class="absolute inset-3 rounded-full bg-fg/5"></span>
+              <i class="ti ti-wifi-off relative text-[30px] text-subtle"></i>
+            </div>
+            <h3 class="empty-title">اتصال اینترنت شما قطع است</h3>
+            <p class="empty-text">تغییرات ذخیره‌نشده روی همین دستگاه نگه داشته می‌شوند و پس از وصل شدن، خودکار همگام‌سازی می‌شوند.</p>
+            <button type="button" class="btn btn-secondary mt-5" @click="reconnect()" :disabled="reconnecting">
+              <i class="ti text-[17px]" :class="reconnecting ? 'ti-loader-2 animate-spin' : 'ti-plug-connected'"></i>
+              <span x-text="reconnecting ? 'در حال بررسی اتصال…' : 'بررسی دوباره‌ی اتصال'"></span>
+            </button>
+            <p class="mt-3 text-[11.5px] text-subtle">آخرین همگام‌سازی: امروز، <span class="tabular-nums">14:32</span></p>
+          </div>
+        </article>
+
+        <!-- 5. Generic error with retry -->
+        <article class="card flex flex-col lg:col-span-2">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">خطای عمومی با امکان تلاش دوباره</h2>
+              <p class="card-sub">بارگذاری اول ناموفق است؛ با تلاش دوباره داده دریافت می‌شود</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" @click="resetError()"><i class="ti ti-rotate text-[15px]"></i>بازنشانی نمونه</button>
+          </div>
+
+          <div x-show="err.state === 'error'" class="empty py-12" role="alert">
+            <div class="empty-icon bg-danger/10 text-danger"><i class="ti ti-alert-triangle"></i></div>
+            <h3 class="empty-title">بارگذاری سفارش‌ها انجام نشد</h3>
+            <p class="empty-text">پاسخی از سرور دریافت نشد. اتصال را بررسی کنید و دوباره تلاش کنید.</p>
+            <p class="mt-2 text-[11.5px] text-subtle">کد خطا: <span dir="ltr" class="tabular-nums">ERR_TIMEOUT · 504</span> · تلاش <span class="tabular-nums" x-text="err.attempts"></span></p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+              <button type="button" class="btn btn-primary" @click="retry()"><i class="ti ti-refresh text-[17px]"></i>تلاش دوباره</button>
+              <a href="tickets.html" class="btn btn-ghost">گزارش مشکل</a>
+            </div>
+          </div>
+
+          <div x-show="err.state === 'loading'" x-cloak class="space-y-3 p-5" aria-busy="true" aria-label="در حال بارگذاری">
+            <template x-for="i in 4" :key="i">
+              <div class="flex items-center gap-3">
+                <div class="skeleton size-9 rounded-full"></div>
+                <div class="flex-1 space-y-2"><div class="skeleton h-3 w-1/3"></div><div class="skeleton h-2.5 w-1/5"></div></div>
+                <div class="skeleton h-6 w-20 rounded-md"></div>
+              </div>
+            </template>
+          </div>
+
+          <div x-show="err.state === 'ok'" x-cloak>
+            <div class="alert alert-success m-5 mb-0"><i class="ti ti-circle-check text-[20px] text-success"></i><p class="flex-1 font-medium text-success">داده‌ها با موفقیت بارگذاری شدند.</p></div>
+            <div class="overflow-x-auto pt-4">
+              <table class="table min-w-[520px]">
+                <thead><tr><th scope="col">سفارش</th><th scope="col">مشتری</th><th scope="col">مبلغ</th><th scope="col">وضعیت</th></tr></thead>
+                <tbody class="whitespace-nowrap">
+                  <template x-for="o in orders" :key="o.id">
+                    <tr>
+                      <td class="font-semibold"><span dir="ltr" class="tabular-nums" x-text="'#' + o.id"></span></td>
+                      <td x-text="o.customer"></td>
+                      <td><span class="font-semibold tabular-nums" dir="ltr" x-text="fmt(o.amount)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                      <td><span class="badge badge-dot" :class="o.cls" x-text="o.status"></span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===================== Small inline states ===================== -->
+      <section class="grid gap-6 md:grid-cols-3" aria-label="حالت‌های خالی درون‌خطی">
+        <article class="card">
+          <div class="card-header"><h2 class="card-title">جدول خالی</h2></div>
+          <div class="mt-4 overflow-x-auto">
+            <table class="table">
+              <thead><tr><th scope="col">کد تخفیف</th><th scope="col">مصرف</th></tr></thead>
+              <tbody><tr><td colspan="2" class="py-10 text-center">
+                <i class="ti ti-ticket-off text-[28px] text-subtle"></i>
+                <p class="mt-2 text-[13px] font-medium">کد تخفیفی ساخته نشده است</p>
+                <button type="button" class="link mt-1 text-[12.5px]" @click="notify('info', 'ساخت کد تخفیف', 'این بخش در قالب، صفحه‌ی نمونه ندارد.')">ساخت کد تخفیف</button>
+              </td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header"><h2 class="card-title">اعلان‌ها</h2></div>
+          <div class="empty py-10">
+            <div class="empty-icon size-12 text-[24px] bg-success/10 text-success"><i class="ti ti-bell-check"></i></div>
+            <h3 class="empty-title text-[14px]">همه را خوانده‌اید</h3>
+            <p class="empty-text text-[12.5px]">اعلان تازه‌ای ندارید.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header"><h2 class="card-title">بارگذاری فایل</h2></div>
+          <div class="p-5">
+            <div class="dropzone py-7">
+              <i class="ti ti-cloud-upload text-[28px] text-subtle"></i>
+              <p class="mt-2 text-[13px] font-medium">هنوز فایلی بارگذاری نشده است</p>
+              <p class="mt-0.5 text-[11.5px] text-subtle">تصاویر را در <a href="media.html" class="link">کتابخانه‌ی رسانه</a> بارگذاری کنید.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===================== Loading skeletons ===================== -->
+      <section class="space-y-4" aria-labelledby="h-skeletons">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="h-skeletons" class="text-[17px] font-bold">اسکلت بارگذاری</h2>
+            <p class="mt-0.5 text-[13px] text-muted">جای‌نگهدار کارت، جدول و فهرست هنگام دریافت داده</p>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="حالت نمایش" @keydown="tabKeys($event)">
+            <button type="button" role="radio" class="segment" :aria-checked="String(skeleton)" :tabindex="skeleton ? 0 : -1" @click="skeleton = true">در حال بارگذاری</button>
+            <button type="button" role="radio" class="segment" :aria-checked="String(!skeleton)" :tabindex="!skeleton ? 0 : -1" @click="skeleton = false">داده‌ی بارگذاری‌شده</button>
+          </div>
+        </div>
+
+        <!-- Cards -->
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" :aria-busy="String(skeleton)">
+          <template x-for="k in stats" :key="k.label">
+            <article class="card p-5">
+              <template x-if="skeleton">
+                <div>
+                  <div class="flex items-start justify-between"><div class="skeleton h-3 w-24"></div><div class="skeleton size-10 rounded-lg"></div></div>
+                  <div class="skeleton mt-1 h-6 w-28"></div>
+                  <div class="skeleton mt-5 h-5 w-20 rounded-md"></div>
+                </div>
+              </template>
+              <template x-if="!skeleton">
+                <div>
+                  <div class="flex items-start justify-between gap-3">
+                    <p class="stat-label" x-text="k.label"></p>
+                    <span class="grid size-10 place-items-center rounded-lg" :class="TONES[k.tone].soft"><i class="ti text-[21px]" :class="'ti-' + k.icon"></i></span>
+                  </div>
+                  <p class="stat-value -mt-1"><span dir="ltr" x-text="k.value"></span></p>
+                  <span class="badge badge-success mt-4"><i class="ti ti-trending-up text-[13px]"></i><span dir="ltr" class="tabular-nums" x-text="k.delta"></span></span>
+                </div>
+              </template>
+            </article>
+          </template>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-12">
+          <!-- Table -->
+          <article class="card min-w-0 lg:col-span-8">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">جدول</h3>
+                <p class="card-sub">آخرین محصولات افزوده‌شده</p>
+              </div>
+            </div>
+            <div class="mt-4 overflow-x-auto" :aria-busy="String(skeleton)">
+              <table class="table min-w-[560px]">
+                <thead><tr><th scope="col">محصول</th><th scope="col">دسته‌بندی</th><th scope="col">قیمت</th><th scope="col">موجودی</th></tr></thead>
+                <tbody class="whitespace-nowrap">
+                  <template x-if="skeleton">
+                    <template x-for="i in 5" :key="i">
+                      <tr>
+                        <td><div class="flex items-center gap-3"><div class="skeleton size-9 rounded-lg"></div><div class="skeleton h-3 w-32"></div></div></td>
+                        <td><div class="skeleton h-3 w-20"></div></td>
+                        <td><div class="skeleton h-3 w-24"></div></td>
+                        <td><div class="skeleton h-5 w-14 rounded-md"></div></td>
+                      </tr>
+                    </template>
+                  </template>
+                  <template x-if="!skeleton">
+                    <template x-for="p in products" :key="p.name">
+                      <tr>
+                        <td><div class="flex items-center gap-3"><span class="grid size-9 place-items-center rounded-lg bg-fg/5 text-muted"><i class="ti text-[18px]" :class="'ti-' + p.icon"></i></span><span class="font-medium" x-text="p.name"></span></div></td>
+                        <td class="text-muted" x-text="p.cat"></td>
+                        <td><span class="font-semibold tabular-nums" dir="ltr" x-text="fmt(p.price)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                        <td><span class="badge" :class="p.stock > 5 ? 'badge-success' : 'badge-warning'"><span class="tabular-nums" x-text="p.stock"></span> عدد</span></td>
+                      </tr>
+                    </template>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- List -->
+          <article class="card lg:col-span-4">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">فهرست</h3>
+                <p class="card-sub">مشتریان تازه</p>
+              </div>
+            </div>
+            <ul class="divide-y divide-line px-5 py-2" :aria-busy="String(skeleton)">
+              <template x-for="c in customers" :key="c.name">
+                <li class="flex items-center gap-3 py-3">
+                  <template x-if="skeleton">
+                    <div class="flex w-full items-center gap-3"><div class="skeleton size-9 rounded-full"></div><div class="flex-1 space-y-2"><div class="skeleton h-3 w-2/3"></div><div class="skeleton h-2.5 w-1/3"></div></div></div>
+                  </template>
+                  <template x-if="!skeleton">
+                    <div class="flex w-full items-center gap-3">
+                      <span class="avatar" :class="avatarTone(c.name)" x-text="initial(c.name)"></span>
+                      <div class="min-w-0 flex-1"><p class="truncate text-[13px] font-medium" x-text="c.name"></p><p class="text-[11.5px] text-subtle" x-text="c.city"></p></div>
+                      <span class="text-[11.5px] text-subtle" x-text="c.when"></span>
+                    </div>
+                  </template>
+                </li>
+              </template>
+            </ul>
+          </article>
+        </div>
+
+        <!-- Spinners -->
+        <article class="card">
+          <div class="flex flex-wrap items-center gap-6 p-5">
+            <div class="flex items-center gap-3 text-[13px] text-muted"><span class="spinner text-primary" role="status" aria-label="در حال بارگذاری"></span>بارگذاری کوچک</div>
+            <div class="flex items-center gap-3 text-[13px] text-muted"><span class="spinner spinner-lg text-primary" role="status" aria-label="در حال بارگذاری"></span>بارگذاری صفحه</div>
+            <button type="button" class="btn btn-primary" disabled><span class="spinner size-4"></span>در حال ذخیره…</button>
+            <div class="min-w-48 flex-1">
+              <div class="progress"><div class="progress-bar w-2/3"></div></div>
+              <p class="mt-1.5 text-[11.5px] text-subtle">در حال بارگذاری <span dir="ltr" class="tabular-nums">66%</span></p>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const CATALOG = [
+      { name: 'کنسول بازی نسل نهم، نسخه‌ی دیجیتال', price: 38900000, icon: 'device-gamepad-2' },
+      { name: 'دسته‌ی بازی بی‌سیم سفید', price: 4850000, icon: 'device-gamepad' },
+      { name: 'هدست بی‌سیم مدل H7', price: 6200000, icon: 'headphones' },
+      { name: 'گیفت کارت 50 دلاری', price: 3950000, icon: 'gift-card' },
+      { name: 'پایه‌ی شارژ دوتایی دسته', price: 1450000, icon: 'battery-charging' },
+    ];
+
+    function statesPage() {
+      return {
+        online: navigator.onLine,
+        search: 'پلی‌استیشن 7',
+        access: 'idle',
+        reconnecting: false,
+        err: { state: 'error', attempts: 1 },
+        skeleton: true,
+        stats: [
+          { label: 'درآمد امروز', value: '48.9M', delta: '+6.4%', icon: 'wallet', tone: 'primary' },
+          { label: 'سفارش‌های امروز', value: '142', delta: '+3.1%', icon: 'shopping-bag', tone: 'info' },
+          { label: 'مشتریان تازه', value: '38', delta: '+12%', icon: 'user-plus', tone: 'success' },
+          { label: 'بازدید صفحات', value: '9,420', delta: '+2.8%', icon: 'eye', tone: 'warning' },
+        ],
+        products: [
+          { name: 'کنسول بازی نسل نهم', cat: 'کنسول بازی', price: 38900000, stock: 14, icon: 'device-gamepad-2' },
+          { name: 'دسته‌ی بازی بی‌سیم سفید', cat: 'لوازم جانبی', price: 4850000, stock: 3, icon: 'device-gamepad' },
+          { name: 'هدست بی‌سیم مدل H7', cat: 'لوازم جانبی', price: 6200000, stock: 22, icon: 'headphones' },
+          { name: 'بازی ماجراجویی «سرزمین گمشده»', cat: 'بازی‌ها', price: 2900000, stock: 41, icon: 'disc' },
+          { name: 'گیفت کارت 50 دلاری', cat: 'گیفت کارت', price: 3950000, stock: 120, icon: 'gift-card' },
+        ],
+        customers: [
+          { name: 'سارا محمدی', city: 'تهران', when: '5 دقیقه پیش' },
+          { name: 'امیرحسین کریمی', city: 'اصفهان', when: '1 ساعت پیش' },
+          { name: 'نگار احمدی', city: 'شیراز', when: '3 ساعت پیش' },
+          { name: 'پویا شریفی', city: 'همدان', when: 'دیروز' },
+        ],
+        orders: [
+          { id: 'PS-10482', customer: 'سارا محمدی', amount: 18450000, status: 'تکمیل‌شده', cls: 'badge-success' },
+          { id: 'PS-10481', customer: 'امیرحسین کریمی', amount: 6720000, status: 'در انتظار', cls: 'badge-warning' },
+          { id: 'PS-10480', customer: 'نگار احمدی', amount: 42300000, status: 'تکمیل‌شده', cls: 'badge-success' },
+        ],
+
+        get results() {
+          const q = norm(this.search.trim());
+          return q ? CATALOG.filter((p) => norm(p.name).includes(q)) : CATALOG;
+        },
+        init() {
+          window.addEventListener('online', () => { this.online = true; notify('success', 'اتصال برقرار شد', 'دوباره آنلاین هستید.'); });
+          window.addEventListener('offline', () => { this.online = false; notify('warning', 'اتصال قطع شد', 'تغییرات تا وصل شدن دوباره نگه داشته می‌شوند.'); });
+          setTimeout(() => { this.skeleton = false; }, 1600);
+        },
+        replayLoading() {
+          this.skeleton = true;
+          setTimeout(() => { this.skeleton = false; }, 1600);
+        },
+        async requestAccess() {
+          this.access = 'sending';
+          await sleep(900);
+          this.access = 'sent';
+          notify('success', 'درخواست فرستاده شد', 'پس از تأیید مدیر، به شما اطلاع می‌دهیم.');
+        },
+        async reconnect() {
+          this.reconnecting = true;
+          await sleep(1200);
+          this.reconnecting = false;
+          this.online = navigator.onLine;
+          if (this.online) notify('success', 'اتصال برقرار است', 'ارتباط با سرور برقرار شد.');
+          else notify('error', 'هنوز آفلاین هستید', 'اتصال اینترنت دستگاه را بررسی کنید.');
+        },
+        async retry() {
+          this.err.state = 'loading';
+          await sleep(1200);
+          this.err.attempts++;
+          if (this.err.attempts >= 2) this.err.state = 'ok';
+          else { this.err.state = 'error'; notify('error', 'باز هم ناموفق بود', 'یک بار دیگر تلاش کنید.'); }
+        },
+        resetError() { this.err = { state: 'error', attempts: 1 }; },
+      };
+    }
+  </script>
+</body>
+</html>

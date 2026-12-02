@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>درخت دسته‌ها و منو · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/sort@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    .tree-list:empty, .tree-list:has(> template:only-child) { min-height: 0; }
+    body.sorting .tree-list { min-height: 34px; border-radius: 10px; outline: 1.5px dashed var(--line-strong); outline-offset: -2px; }
+    .tree-ghost > .tree-row { border-color: var(--primary) !important; background: color-mix(in oklab, var(--primary) 8%, var(--surface)) !important; opacity: .7; }
+  </style>
+</head>
+
+<body data-page="menu-builder">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="menuBuilder()">
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">درخت دسته‌ها و منو</h1>
+          <p class="page-sub">ساختار منوی اصلی فروشگاه را تا سه سطح بسازید؛ آیتم‌ها را با دستگیره بکشید و جابه‌جا کنید.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="setAll(false)"><i class="ti ti-arrows-maximize text-[17px] text-muted"></i>باز کردن همه</button>
+          <button type="button" class="btn btn-secondary" @click="setAll(true)"><i class="ti ti-arrows-minimize text-[17px] text-muted"></i>بستن همه</button>
+          <button type="button" class="btn btn-primary" @click="save()" :disabled="saving || !dirty">
+            <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>
+            <span x-text="saving ? 'در حال ذخیره…' : 'ذخیره‌ی منو'"></span>
+          </button>
+        </div>
+      </section>
+
+      <div x-show="dirty" x-cloak class="alert alert-warning" role="status">
+        <i class="ti ti-alert-triangle text-[20px] text-warning"></i>
+        <div class="flex-1"><p class="alert-title text-warning">تغییرات ذخیره نشده</p><p class="alert-body">ساختار منو تغییر کرده است. برای اعمال روی فروشگاه، «ذخیره‌ی منو» را بزنید.</p></div>
+      </div>
+
+      <section class="grid items-start gap-6 lg:grid-cols-12">
+        <!-- Tree -->
+        <article class="card lg:col-span-7">
+          <div class="card-header-bordered">
+            <div>
+              <h2 class="card-title">منوی اصلی فروشگاه</h2>
+              <p class="card-sub"><span class="tabular-nums" x-text="count"></span> آیتم در <span class="tabular-nums">3</span> سطح</p>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" @click="startAdd(null)"><i class="ti ti-plus text-[16px]"></i>آیتم سطح اول</button>
+          </div>
+          <div class="p-4 sm:p-5">
+            <div id="tree-mount"></div>
+            <div x-show="!tree.length" x-cloak class="empty">
+              <span class="empty-icon"><i class="ti ti-sitemap"></i></span>
+              <p class="empty-title">منو خالی است</p>
+              <p class="empty-text">اولین آیتم منو را بسازید تا در سایت نمایش داده شود.</p>
+              <button type="button" class="btn btn-primary mt-4" @click="startAdd(null)"><i class="ti ti-plus text-[17px]"></i>افزودن آیتم</button>
+            </div>
+            <p class="mt-4 flex items-center gap-1.5 text-[12px] text-subtle"><i class="ti ti-info-circle text-[15px]"></i>برای جابه‌جایی، آیتم را از دستگیره‌ی <i class="ti ti-grip-vertical"></i> بگیرید و روی جای جدید رها کنید.</p>
+          </div>
+        </article>
+
+        <!-- Editor panel -->
+        <aside class="card lg:sticky lg:top-24 lg:col-span-5" aria-labelledby="editor-title">
+          <template x-if="!form">
+            <div class="empty py-12">
+              <span class="empty-icon"><i class="ti ti-hand-click"></i></span>
+              <p class="empty-title" id="editor-title">آیتمی انتخاب نشده</p>
+              <p class="empty-text">برای ویرایش، روی یکی از آیتم‌های منو کلیک کنید یا آیتم تازه‌ای بسازید.</p>
+              <button type="button" class="btn btn-secondary mt-4" @click="startAdd(null)"><i class="ti ti-plus text-[17px]"></i>آیتم جدید</button>
+            </div>
+          </template>
+          <template x-if="form">
+            <form @submit.prevent="submit()" novalidate>
+              <div class="card-header-bordered">
+                <div>
+                  <h2 class="card-title" id="editor-title" x-text="form.mode === 'add' ? 'افزودن آیتم' : 'ویرایش آیتم'"></h2>
+                  <p class="card-sub" x-text="form.mode === 'add' ? (form.parent ? 'زیرمجموعه‌ی «' + find(form.parent).node.label + '»' : 'در سطح اول منو') : 'سطح ' + depthLabel(form.depth)"></p>
+                </div>
+                <button type="button" class="icon-btn size-8" @click="form = null; selected = null" aria-label="بستن ویرایشگر"><i class="ti ti-x text-[18px]"></i></button>
+              </div>
+              <div class="space-y-4 p-5">
+                <div>
+                  <label class="label label-required" for="mi-label">عنوان</label>
+                  <input id="mi-label" class="input" x-model="form.label" :class="form.error && 'is-invalid'" placeholder="مثلاً «لوازم جانبی»" :aria-invalid="String(!!form.error)" aria-describedby="mi-label-err">
+                  <p id="mi-label-err" x-show="form.error" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="form.error"></span></p>
+                </div>
+                <div>
+                  <p class="label" id="mi-type">نوع پیوند</p>
+                  <div class="segmented w-full" role="radiogroup" aria-labelledby="mi-type" @keydown="tabKeys($event)">
+                    <template x-for="t in types" :key="t.id">
+                      <button type="button" role="radio" class="segment flex-1" :aria-checked="String(form.type === t.id)" :tabindex="form.type === t.id ? 0 : -1" @click="form.type = t.id">
+                        <i class="ti text-[15px]" :class="'ti-' + t.icon"></i><span x-text="t.label"></span>
+                      </button>
+                    </template>
+                  </div>
+                </div>
+                <div x-show="form.type === 'category'">
+                  <label class="label" for="mi-cat">دسته‌بندی مقصد</label>
+                  <div x-data="combobox({ options: categoryOptions, placeholder: 'یک دسته‌بندی انتخاب کنید' })" x-model="form.category" data-ui="combobox" data-id="mi-cat"></div>
+                </div>
+                <div x-show="form.type !== 'category'">
+                  <label class="label" for="mi-url">نشانی پیوند</label>
+                  <input id="mi-url" class="input field-ltr" dir="ltr" x-model="form.url" placeholder="/blog/yalda">
+                  <p class="help">برای پیوند بیرونی، نشانی کامل با <span dir="ltr">https://</span> بنویسید.</p>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label class="label" for="mi-badge">برچسب کنار عنوان</label>
+                    <input id="mi-badge" class="input" x-model="form.badge" placeholder="مثلاً «جدید»" maxlength="12">
+                  </div>
+                  <div>
+                    <label class="label" for="mi-icon">آیکون</label>
+                    <select id="mi-icon" class="input select" x-model="form.icon">
+                      <template x-for="ic in icons" :key="ic.id"><option :value="ic.id" x-text="ic.label" :selected="ic.id === form.icon"></option></template>
+                    </select>
+                  </div>
+                </div>
+                <div class="divide-y divide-line rounded-lg border border-line">
+                  <div class="flex items-center justify-between gap-4 px-4 py-3">
+                    <div><p class="text-[13px] font-medium">نمایش در سایت</p><p class="mt-0.5 text-[11.5px] text-muted">آیتم‌های پنهان در منوی سایت دیده نمی‌شوند.</p></div>
+                    <button type="button" role="switch" class="switch" :class="form.visible && 'is-on'" :aria-checked="String(form.visible)" aria-label="نمایش در سایت" @click="form.visible = !form.visible"><span class="switch-knob"></span></button>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-4 py-3">
+                    <div><p class="text-[13px] font-medium">باز شدن در زبانه‌ی جدید</p><p class="mt-0.5 text-[11.5px] text-muted">برای پیوندهای بیرونی پیشنهاد می‌شود.</p></div>
+                    <button type="button" role="switch" class="switch" :class="form.newTab && 'is-on'" :aria-checked="String(form.newTab)" aria-label="باز شدن در زبانه‌ی جدید" @click="form.newTab = !form.newTab"><span class="switch-knob"></span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer justify-between">
+                <button type="button" x-show="form.mode === 'edit'" class="btn btn-danger-soft" @click="remove(form.id)"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+                <div class="ms-auto flex gap-2">
+                  <button type="button" class="btn btn-ghost" @click="form = null; selected = null">انصراف</button>
+                  <button type="submit" class="btn btn-primary"><i class="ti ti-check text-[17px]"></i><span x-text="form.mode === 'add' ? 'افزودن' : 'اعمال تغییرات'"></span></button>
+                </div>
+              </div>
+            </form>
+          </template>
+        </aside>
+      </section>
+
+      <!-- Live preview -->
+      <section class="card" aria-labelledby="pv-title">
+        <div class="card-header-bordered">
+          <div>
+            <h2 class="card-title" id="pv-title">پیش‌نمایش زنده</h2>
+            <p class="card-sub">منوی سایت دقیقاً با همین ساختار به مشتری نشان داده می‌شود. نشانگر را روی آیتم‌ها ببرید.</p>
+          </div>
+          <div class="segmented" role="tablist" aria-label="اندازه‌ی پیش‌نمایش" @keydown="tabKeys($event)">
+            <button type="button" role="tab" class="segment" :aria-selected="String(preview === 'desktop')" :tabindex="preview === 'desktop' ? 0 : -1" @click="preview = 'desktop'"><i class="ti ti-device-desktop text-[15px]"></i>دسکتاپ</button>
+            <button type="button" role="tab" class="segment" :aria-selected="String(preview === 'mobile')" :tabindex="preview === 'mobile' ? 0 : -1" @click="preview = 'mobile'"><i class="ti ti-device-mobile text-[15px]"></i>موبایل</button>
+          </div>
+        </div>
+        <div class="bg-canvas/60 p-4 sm:p-6">
+          <!-- Desktop preview -->
+          <div x-show="preview === 'desktop'" class="mx-auto max-w-5xl rounded-xl border border-line bg-surface" x-data="{ hover: null }" @mouseleave="hover = null">
+            <div class="flex items-center gap-3 border-b border-line px-4 py-3">
+              <span class="grid size-8 place-items-center rounded-lg bg-primary text-primary-fg"><i class="ti ti-device-gamepad-2 text-[18px]"></i></span>
+              <span class="text-[14px] font-bold">گیم‌شاپ آرمان</span>
+              <span class="ms-auto hidden h-8 w-56 items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-[12px] text-subtle sm:flex"><i class="ti ti-search"></i>جستجو در فروشگاه</span>
+              <i class="ti ti-shopping-cart text-[20px] text-muted"></i>
+            </div>
+            <nav class="relative" aria-label="پیش‌نمایش منوی سایت">
+              <ul class="flex flex-wrap items-center gap-1 px-3 py-1.5">
+                <template x-for="a in visibleTree" :key="a.id">
+                  <li @mouseenter="hover = a.id" @focusin="hover = a.id">
+                    <a href="#" @click.prevent class="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition" :class="hover === a.id ? 'bg-fg/5 text-primary' : 'text-fg'">
+                      <i x-show="a.icon" class="ti text-[16px] text-muted" :class="'ti-' + a.icon"></i>
+                      <span x-text="a.label"></span>
+                      <span x-show="a.badge" class="badge badge-danger px-1.5 py-0 text-[10.5px]" x-text="a.badge"></span>
+                      <i x-show="vis(a.children).length" class="ti ti-chevron-down text-[13px] text-subtle"></i>
+                    </a>
+                  </li>
+                </template>
+              </ul>
+              <template x-for="a in visibleTree" :key="'p-' + a.id">
+                <div x-show="hover === a.id && vis(a.children).length" x-transition.opacity.duration.100ms class="absolute inset-x-3 top-full z-10 -mt-0.5 rounded-xl border border-line bg-elevated p-5 shadow-pop">
+                  <div class="grid gap-6 sm:grid-cols-3 lg:grid-cols-4">
+                    <template x-for="b in vis(a.children)" :key="b.id">
+                      <div>
+                        <a href="#" @click.prevent class="flex items-center gap-1.5 text-[13px] font-semibold hover:text-primary"><span x-text="b.label"></span><span x-show="b.badge" class="badge badge-danger px-1.5 py-0 text-[10.5px]" x-text="b.badge"></span></a>
+                        <ul class="mt-2 space-y-1.5">
+                          <template x-for="c in vis(b.children)" :key="c.id">
+                            <li><a href="#" @click.prevent class="text-[12.5px] text-muted hover:text-primary" x-text="c.label"></a></li>
+                          </template>
+                        </ul>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </nav>
+            <div class="grid h-40 place-items-center rounded-b-xl text-[12.5px] text-subtle">محتوای صفحه‌ی اصلی فروشگاه</div>
+          </div>
+
+          <!-- Mobile preview -->
+          <div x-show="preview === 'mobile'" x-cloak class="mx-auto w-full max-w-[320px] overflow-hidden rounded-[28px] border-[6px] border-fg/80 bg-surface" x-data="{ openA: null, openB: null }">
+            <div class="flex items-center gap-2 border-b border-line px-4 py-3">
+              <i class="ti ti-menu-2 text-[18px]"></i><span class="text-[13.5px] font-bold">گیم‌شاپ آرمان</span>
+            </div>
+            <ul class="max-h-[420px] divide-y divide-line overflow-y-auto">
+              <template x-for="a in visibleTree" :key="a.id">
+                <li>
+                  <button type="button" class="flex w-full items-center gap-2 px-4 py-3 text-start text-[13px] font-medium" @click="openA = openA === a.id ? null : a.id" :aria-expanded="String(openA === a.id)">
+                    <i x-show="a.icon" class="ti text-[16px] text-muted" :class="'ti-' + a.icon"></i>
+                    <span class="flex-1" x-text="a.label"></span>
+                    <span x-show="a.badge" class="badge badge-danger px-1.5 py-0 text-[10.5px]" x-text="a.badge"></span>
+                    <i x-show="vis(a.children).length" class="ti ti-chevron-down text-[14px] text-subtle transition" :class="openA === a.id && 'rotate-180'"></i>
+                  </button>
+                  <ul x-show="openA === a.id" x-collapse class="bg-canvas/60 pb-2">
+                    <template x-for="b in vis(a.children)" :key="b.id">
+                      <li>
+                        <button type="button" class="flex w-full items-center gap-2 py-2 ps-9 pe-4 text-start text-[12.5px]" @click="openB = openB === b.id ? null : b.id">
+                          <span class="flex-1" x-text="b.label"></span>
+                          <i x-show="vis(b.children).length" class="ti ti-plus text-[13px] text-subtle"></i>
+                        </button>
+                        <ul x-show="openB === b.id" x-collapse>
+                          <template x-for="c in vis(b.children)" :key="c.id"><li class="py-1.5 ps-12 pe-4 text-[12px] text-muted" x-text="c.label"></li></template>
+                        </ul>
+                      </li>
+                    </template>
+                  </ul>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* ---------- Tree markup (3 levels) generated once, before Alpine starts ---------- */
+    function treeRow(v, depth) {
+      return `
+        <div class="tree-row group flex items-center gap-1.5 rounded-lg border bg-surface py-1.5 ps-1.5 pe-2 transition"
+             :class="selected === ${v}.id ? 'border-primary ring-4 ring-primary/10' : 'border-line hover:border-line-strong'">
+          <button type="button" x-sort:handle class="grid size-8 shrink-0 cursor-grab place-items-center rounded-md text-subtle hover:bg-fg/5 hover:text-fg active:cursor-grabbing" :aria-label="'جابه‌جایی ' + ${v}.label"><i class="ti ti-grip-vertical text-[17px]"></i></button>
+          ${depth < 3 ? `<button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-subtle hover:bg-fg/5 hover:text-fg" :class="!${v}.children.length && 'invisible'" @click="collapsed[${v}.id] = !collapsed[${v}.id]" :aria-expanded="String(!collapsed[${v}.id])" :aria-label="(collapsed[${v}.id] ? 'باز کردن ' : 'بستن ') + ${v}.label"><i class="ti ti-chevron-down text-[15px] transition" :class="collapsed[${v}.id] && 'rotate-90'"></i></button>` : '<span class="w-1"></span>'}
+          <button type="button" class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-start" @click="edit(${v}.id)">
+            <i x-show="${v}.icon" class="ti shrink-0 text-[17px] text-muted" :class="'ti-' + ${v}.icon"></i>
+            <span class="truncate text-[13px] ${depth === 1 ? 'font-semibold' : 'font-medium'}" :class="!${v}.visible && 'text-subtle line-through'" x-text="${v}.label"></span>
+            <span x-show="${v}.badge" class="badge badge-danger shrink-0 px-1.5 py-0 text-[10.5px]" x-text="${v}.badge"></span>
+            <span class="hidden truncate text-[11.5px] text-subtle sm:inline" dir="ltr" x-text="linkOf(${v})"></span>
+          </button>
+          <span x-show="!${v}.visible" class="badge badge-muted shrink-0 max-sm:hidden"><i class="ti ti-eye-off text-[13px]"></i>پنهان</span>
+          ${depth < 3 ? `<button type="button" class="icon-btn size-8 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100" @click="startAdd(${v}.id)" :aria-label="'افزودن زیرمجموعه به ' + ${v}.label" data-tip="زیرمجموعه"><i class="ti ti-plus text-[16px]"></i></button>` : ''}
+          <button type="button" class="icon-btn size-8 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100" @click="remove(${v}.id)" :aria-label="'حذف ' + ${v}.label" data-tip="حذف"><i class="ti ti-trash text-[16px]"></i></button>
+        </div>`;
+    }
+    function treeList(listExpr, v, depth, listId) {
+      return `
+        <ul class="tree-list ${depth > 1 ? 'mt-1.5 ms-5 border-s border-line ps-3' : ''} space-y-1.5" ${depth > 1 ? `x-show="!collapsed[${listId}]"` : ''}
+            x-sort x-sort:config="sortConfig()" :data-list="${depth > 1 ? listId : "'root'"}" data-depth="${depth}" role="${depth === 1 ? 'tree' : 'group'}" ${depth === 1 ? 'aria-label="ساختار منو"' : ''}>
+          <template x-for="${v} in ${listExpr}" :key="${v}.id">
+            <li :data-id="${v}.id" role="treeitem" :aria-level="${depth}" ${depth < 3 ? `:aria-expanded="${v}.children.length ? String(!collapsed[${v}.id]) : null"` : ''}>
+              ${treeRow(v, depth)}
+              ${depth < 3 ? treeList(`${v}.children`, depth === 1 ? 'b' : 'c', depth + 1, `${v}.id`) : ''}
+            </li>
+          </template>
+        </ul>`;
+    }
+    document.getElementById('tree-mount').innerHTML = treeList('tree', 'a', 1, null);
+
+    /** Put the node SortableJS moved back in place, then update data (x-for stays the source of truth). */
+    /* ---------- Data ---------- */
+    let SEQ = 100;
+    const N = (label, extra = {}, children = []) => ({ id: 'm' + (SEQ++), label, type: 'category', category: '', url: '', badge: '', icon: '', visible: true, newTab: false, ...extra, children });
+    const INITIAL_TREE = [
+      N('کنسول‌ها', { icon: 'device-gamepad-2', category: 'consoles' }, [
+        N('کنسول‌های خانگی', { category: 'home' }, [N('نسل جدید', { category: 'home-new' }), N('نسل قبل', { category: 'home-old' }), N('باندل‌های ویژه', { category: 'bundles', badge: 'جدید' })]),
+        N('کنسول‌های دستی', { category: 'handheld' }, [N('کنسول دستی هیبریدی', { category: 'hybrid' }), N('کنسول رترو', { category: 'retro' })]),
+        N('کنسول کارکرده', { category: 'used' }),
+      ]),
+      N('لوازم جانبی', { icon: 'headphones', category: 'accessories' }, [
+        N('دسته‌ی بازی', { category: 'pads' }, [N('بی‌سیم', { category: 'pads-wireless' }), N('باسیم', { category: 'pads-wired' }), N('حرفه‌ای', { category: 'pads-pro' })]),
+        N('هدست و صدا', { category: 'audio' }, [N('هدست گیمینگ', { category: 'headsets' }), N('میکروفون استریم', { category: 'mics' })]),
+        N('شارژر و کابل', { category: 'chargers' }),
+      ]),
+      N('بازی‌ها', { icon: 'disc', category: 'games' }, [
+        N('اکشن و ماجرایی', { category: 'action' }), N('ورزشی', { category: 'sports' }), N('مسابقه‌ای', { category: 'racing' }), N('نقش‌آفرینی', { category: 'rpg' }),
+      ]),
+      N('گیفت کارت', { icon: 'gift-card', category: 'giftcards' }, [N('کارت هدیه‌ی فروشگاه', { category: 'gift-store' }), N('اشتراک آنلاین', { category: 'subs' })]),
+      N('تخفیف‌های یلدا', { icon: 'discount-2', type: 'page', url: '/sale/yalda', badge: 'ویژه' }),
+      N('مجله‌ی بازی', { icon: 'news', type: 'custom', url: 'https://mag.example.com', newTab: true }),
+      N('آرشیو جشنواره‌ی نوروز', { icon: 'archive', type: 'page', url: '/sale/nowruz', visible: false }),
+    ];
+    const CATEGORY_OPTIONS = [
+      ['consoles', 'کنسول‌ها'], ['home', 'کنسول‌های خانگی'], ['home-new', 'کنسول نسل جدید'], ['home-old', 'کنسول نسل قبل'], ['bundles', 'باندل‌های ویژه'],
+      ['handheld', 'کنسول‌های دستی'], ['hybrid', 'کنسول دستی هیبریدی'], ['retro', 'کنسول رترو'], ['used', 'کنسول کارکرده'],
+      ['accessories', 'لوازم جانبی'], ['pads', 'دسته‌ی بازی'], ['pads-wireless', 'دسته‌ی بی‌سیم'], ['pads-wired', 'دسته‌ی باسیم'], ['pads-pro', 'دسته‌ی حرفه‌ای'],
+      ['audio', 'هدست و صدا'], ['headsets', 'هدست گیمینگ'], ['mics', 'میکروفون استریم'], ['chargers', 'شارژر و کابل'],
+      ['games', 'بازی‌ها'], ['action', 'بازی اکشن و ماجرایی'], ['sports', 'بازی ورزشی'], ['racing', 'بازی مسابقه‌ای'], ['rpg', 'بازی نقش‌آفرینی'],
+      ['giftcards', 'گیفت کارت'], ['gift-store', 'کارت هدیه‌ی فروشگاه'], ['subs', 'اشتراک آنلاین'],
+    ].map(([value, label]) => ({ value, label, hint: '/category/' + value }));
+
+    function menuBuilder() {
+      return {
+        tree: JSON.parse(JSON.stringify(INITIAL_TREE)),
+        collapsed: {},
+        selected: null,
+        form: null,
+        dirty: false,
+        saving: false,
+        preview: 'desktop',
+        categoryOptions: CATEGORY_OPTIONS,
+        types: [
+          { id: 'category', label: 'دسته‌بندی', icon: 'category' },
+          { id: 'page', label: 'صفحه', icon: 'file-text' },
+          { id: 'custom', label: 'پیوند دلخواه', icon: 'link' },
+        ],
+        icons: [
+          { id: '', label: 'بدون آیکون' }, { id: 'device-gamepad-2', label: 'دسته‌ی بازی' }, { id: 'headphones', label: 'هدفون' },
+          { id: 'disc', label: 'دیسک' }, { id: 'gift-card', label: 'کارت هدیه' }, { id: 'discount-2', label: 'تخفیف' },
+          { id: 'news', label: 'مجله' }, { id: 'archive', label: 'آرشیو' }, { id: 'star', label: 'ستاره' },
+        ],
+
+        init() {
+          // Start with only the first branch expanded to keep the tree scannable.
+          this.tree.slice(1).forEach((n) => { if (n.children.length) this.collapsed[n.id] = true; });
+          this.$watch('tree', () => { this.dirty = true; }, { deep: true });
+        },
+        get count() { let n = 0; const w = (a) => a.forEach((x) => { n++; w(x.children); }); w(this.tree); return n; },
+        get visibleTree() { return this.vis(this.tree); },
+        vis(arr) { return (arr || []).filter((x) => x.visible); },
+        depthLabel(d) { return ['', 'اول', 'دوم', 'سوم'][d] || d; },
+        linkOf(n) { return n.type === 'category' ? (n.category ? '/category/' + n.category : '') : n.url; },
+        height(n) { return 1 + (n.children.length ? Math.max(...n.children.map((c) => this.height(c))) : 0); },
+        /** Locate a node: { node, list, depth } */
+        find(id, list = this.tree, depth = 1) {
+          for (const n of list) {
+            if (n.id === id) return { node: n, list, depth };
+            const r = this.find(id, n.children, depth + 1);
+            if (r) return r;
+          }
+          return null;
+        },
+        listOf(listId) { return listId === 'root' ? this.tree : this.find(listId).node.children; },
+        setAll(state) { const w = (a) => a.forEach((x) => { if (x.children.length) this.collapsed[x.id] = state; w(x.children); }); w(this.tree); },
+
+        sortConfig() {
+          return {
+            group: {
+              name: 'menu',
+              // Keep the tree at most 3 levels deep.
+              put: (to, from, dragEl) => {
+                const r = this.find(dragEl.dataset.id);
+                return r ? Number(to.el.dataset.depth) + this.height(r.node) - 1 <= 3 : false;
+              },
+            },
+            animation: 150, swapThreshold: 0.65, emptyInsertThreshold: 8,
+            ghostClass: 'tree-ghost',
+            onEnd: (e) => {
+              document.body.classList.remove('sorting');
+              sortSync(e, (id, fromList, toList, index) => this.move(id, toList, index));
+            },
+          };
+        },
+        move(id, toList, index) {
+          const r = this.find(id); if (!r) return;
+          r.list.splice(r.list.indexOf(r.node), 1);
+          const target = this.listOf(toList);
+          target.splice(Math.min(index, target.length), 0, r.node);
+          if (toList !== 'root') this.collapsed[toList] = false;
+        },
+
+        blank(parent, depth) { return { mode: 'add', id: null, parent, depth, label: '', type: 'category', category: '', url: '', badge: '', icon: '', visible: true, newTab: false, error: '' }; },
+        startAdd(parentId) {
+          const depth = parentId ? this.find(parentId).depth + 1 : 1;
+          this.selected = null;
+          this.form = this.blank(parentId, depth);
+          this.$nextTick(() => { this.reveal(); document.getElementById('mi-label')?.focus({ preventScroll: true }); });
+        },
+        /** On small screens the editor sits below the tree, so bring it into view. */
+        reveal() { if (window.innerWidth < 1024) document.querySelector('[aria-labelledby="editor-title"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+        edit(id) {
+          const r = this.find(id);
+          this.selected = id;
+          const { children, ...rest } = r.node;
+          this.form = { ...rest, mode: 'edit', depth: r.depth, error: '' };
+          this.$nextTick(() => this.reveal());
+        },
+        submit() {
+          const f = this.form;
+          f.error = !f.label.trim() ? 'عنوان آیتم را بنویسید.' : '';
+          if (f.error) return;
+          const data = { label: f.label.trim(), type: f.type, category: f.category, url: f.url, badge: f.badge.trim(), icon: f.icon, visible: f.visible, newTab: f.newTab };
+          if (f.mode === 'add') {
+            const node = { id: 'm' + (SEQ++), ...data, children: [] };
+            (f.parent ? this.find(f.parent).node.children : this.tree).push(node);
+            if (f.parent) this.collapsed[f.parent] = false;
+            this.selected = node.id;
+            this.form = { ...f, mode: 'edit', id: node.id };
+            notify('success', 'آیتم اضافه شد', '«' + data.label + '» به منو اضافه شد.');
+          } else {
+            Object.assign(this.find(f.id).node, data);
+            notify('success', 'آیتم به‌روز شد', 'تغییرات «' + data.label + '» اعمال شد.');
+          }
+        },
+        async remove(id) {
+          const r = this.find(id); if (!r) return;
+          let n = -1; const w = (x) => { n++; x.children.forEach(w); }; w(r.node);
+          const ok = await Arman.confirm({
+            title: 'حذف آیتم منو',
+            message: n ? '«' + r.node.label + '» همراه با ' + n + ' زیرمجموعه حذف می‌شود.' : '«' + r.node.label + '» از منو حذف می‌شود.',
+            confirmText: 'حذف', icon: 'trash',
+          });
+          if (!ok) return;
+          r.list.splice(r.list.indexOf(r.node), 1);
+          if (this.form && (this.form.id === id || !this.find(this.form.id || this.form.parent || ''))) { this.form = null; this.selected = null; }
+          notify('success', 'آیتم حذف شد', '«' + r.node.label + '» از منو حذف شد.');
+        },
+        save() {
+          this.saving = true;
+          setTimeout(() => { this.saving = false; this.$nextTick(() => { this.dirty = false; }); notify('success', 'منو ذخیره شد', 'منوی جدید روی فروشگاه منتشر شد.'); }, 900);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

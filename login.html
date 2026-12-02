@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ورود به پنل · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body class="min-h-screen">
+  <a href="#main" class="sr-only z-[100] rounded-lg bg-primary px-4 py-2 text-primary-fg focus:not-sr-only focus:fixed focus:top-3 focus:start-3">رفتن به محتوای اصلی</a>
+
+  <div class="grid min-h-screen lg:grid-cols-2">
+    <!-- ===================== Form column ===================== -->
+    <main id="main" class="relative flex flex-col px-5 py-6 sm:px-10" x-data="loginPage()">
+      <div class="flex items-center justify-between">
+        <a href="index.html" class="flex items-center gap-2.5" aria-label="آرمان، صفحه‌ی اصلی">
+          <span class="grid size-9 place-items-center rounded-lg bg-primary text-primary-fg"><i class="ti ti-layout-grid text-[19px]"></i></span>
+          <span class="text-[15px] font-bold">آرمان</span>
+        </a>
+        <button type="button" x-data class="icon-btn" @click="$store.theme.toggle()" :aria-label="$store.theme.dark ? 'حالت روشن' : 'حالت تاریک'">
+          <i class="ti text-[20px]" :class="$store.theme.dark ? 'ti-sun' : 'ti-moon'"></i>
+        </button>
+      </div>
+
+      <div class="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
+        <h1 class="text-[24px] font-bold">ورود به پنل مدیریت</h1>
+        <p class="mt-1.5 text-[13.5px] leading-7 text-muted">خوش برگشتید! برای مدیریت فروشگاه وارد حساب خود شوید.</p>
+
+        <!-- Method tabs -->
+        <div class="segmented mt-7 grid w-full grid-cols-2" role="tablist" aria-label="روش ورود" @keydown="tabKeys($event)">
+          <button type="button" role="tab" class="segment" id="tab-pass" aria-controls="panel-pass" :aria-selected="String(mode === 'password')" :tabindex="mode === 'password' ? 0 : -1" @click="setMode('password')">
+            <i class="ti ti-lock text-[16px]"></i>رمز عبور
+          </button>
+          <button type="button" role="tab" class="segment" id="tab-otp" aria-controls="panel-otp" :aria-selected="String(mode === 'otp')" :tabindex="mode === 'otp' ? 0 : -1" @click="setMode('otp')">
+            <i class="ti ti-message-2 text-[16px]"></i>رمز یک‌بارمصرف
+          </button>
+        </div>
+
+        <!-- Error alert -->
+        <div x-show="error" x-cloak x-transition.opacity class="alert alert-danger mt-5" role="alert">
+          <i class="ti ti-alert-circle text-[20px] text-danger"></i>
+          <div class="flex-1">
+            <p class="alert-title text-danger">ورود انجام نشد</p>
+            <p class="alert-body" x-text="error"></p>
+          </div>
+          <button type="button" class="icon-btn size-7" @click="error = ''" aria-label="بستن پیام خطا"><i class="ti ti-x text-[15px]"></i></button>
+        </div>
+
+        <!-- Password login -->
+        <form x-show="mode === 'password'" id="panel-pass" role="tabpanel" aria-labelledby="tab-pass" class="mt-6 space-y-4" novalidate @submit.prevent="submitPassword()">
+          <div>
+            <label class="label" for="login-id">ایمیل یا شماره‌ی موبایل</label>
+            <div class="relative">
+              <input id="login-id" x-ref="id" type="text" dir="ltr" autocomplete="username" class="input field-ltr pe-10" :class="errors.id && 'is-invalid'"
+                     x-model.trim="form.id" @input="errors.id = ''" placeholder="name@example.com" :aria-invalid="String(!!errors.id)" aria-describedby="login-id-err">
+              <i class="ti pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[17px] text-subtle" :class="/^0?9/.test(form.id) ? 'ti-device-mobile' : 'ti-mail'"></i>
+            </div>
+            <p id="login-id-err" x-show="errors.id" x-cloak class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.id"></span></p>
+          </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label class="label mb-0" for="login-pass">رمز عبور</label>
+              <a href="forgot-password.html" class="link text-[12.5px]">رمز عبور را فراموش کرده‌اید؟</a>
+            </div>
+            <div class="relative">
+              <input id="login-pass" :type="showPass ? 'text' : 'password'" dir="ltr" autocomplete="current-password" class="input field-ltr pe-11" :class="errors.pass && 'is-invalid'"
+                     x-model="form.pass" @input="errors.pass = ''" @keyup="caps = $event.getModifierState && $event.getModifierState('CapsLock')" placeholder="••••••••" :aria-invalid="String(!!errors.pass)" aria-describedby="login-pass-err">
+              <button type="button" class="absolute top-1/2 start-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-subtle transition hover:bg-fg/5 hover:text-fg"
+                      @click="showPass = !showPass" :aria-label="showPass ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'" :aria-pressed="String(showPass)">
+                <i class="ti text-[18px]" :class="showPass ? 'ti-eye-off' : 'ti-eye'"></i>
+              </button>
+            </div>
+            <p id="login-pass-err" x-show="errors.pass" x-cloak class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.pass"></span></p>
+            <p x-show="caps && !errors.pass" x-cloak class="help flex items-center gap-1 text-warning"><i class="ti ti-letter-case-upper text-[14px]"></i>کلید Caps Lock روشن است.</p>
+          </div>
+
+          <label class="flex cursor-pointer items-center gap-2.5 text-[13px]">
+            <input type="checkbox" class="check" x-model="form.remember">
+            مرا به خاطر بسپار
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="loading">
+            <span x-show="loading" x-cloak class="spinner size-4"></span>
+            <span x-text="loading ? 'در حال ورود…' : 'ورود به پنل'"></span>
+          </button>
+        </form>
+
+        <!-- OTP login -->
+        <div x-show="mode === 'otp'" x-cloak id="panel-otp" role="tabpanel" aria-labelledby="tab-otp" class="mt-6">
+          <form x-show="otpStep === 'phone'" class="space-y-4" novalidate @submit.prevent="sendCode()">
+            <div>
+              <label class="label" for="otp-phone">شماره‌ی موبایل</label>
+              <div class="relative">
+                <input id="otp-phone" x-ref="phone" type="tel" inputmode="numeric" dir="ltr" autocomplete="tel" maxlength="11" class="input field-ltr pe-10" :class="errors.phone && 'is-invalid'"
+                       x-model.trim="phone" @input="errors.phone = ''" placeholder="09121234567" aria-describedby="otp-phone-help">
+                <i class="ti ti-device-mobile pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[17px] text-subtle"></i>
+              </div>
+              <p x-show="errors.phone" x-cloak class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.phone"></span></p>
+              <p id="otp-phone-help" x-show="!errors.phone" class="help">کد ورود 6 رقمی با پیامک برای شما فرستاده می‌شود.</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="loading">
+              <span x-show="loading" x-cloak class="spinner size-4"></span>
+              <span x-text="loading ? 'در حال ارسال…' : 'دریافت کد ورود'"></span>
+            </button>
+          </form>
+
+          <div x-show="otpStep === 'code'" x-cloak class="space-y-5">
+            <div class="flex items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-[13px]">
+              <p class="text-muted">کد به <span dir="ltr" class="font-medium tabular-nums text-fg" x-text="phone"></span> فرستاده شد.</p>
+              <button type="button" class="link text-[12.5px]" @click="otpStep = 'phone'; code = ''">ویرایش شماره</button>
+            </div>
+            <div>
+              <p class="label text-center" id="otp-label">کد 6 رقمی را وارد کنید</p>
+              <div x-data="otpInput({ length: 6 })" x-model="code" data-ui="otp" role="group" aria-labelledby="otp-label"
+                   x-effect="invalid = !!errors.code" @otp-complete="verifyCode($event.detail)"></div>
+              <p x-show="errors.code" x-cloak class="help-error justify-center"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="errors.code"></span></p>
+            </div>
+            <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="loading || code.length < 6" @click="verifyCode(code)">
+              <span x-show="loading" x-cloak class="spinner size-4"></span>
+              <span x-text="loading ? 'در حال بررسی…' : 'تأیید و ورود'"></span>
+            </button>
+            <p class="text-center text-[12.5px] text-muted">
+              <template x-if="resendIn > 0"><span>ارسال دوباره تا <span class="font-medium tabular-nums text-fg" dir="ltr" x-text="clock(resendIn)"></span> دیگر</span></template>
+              <template x-if="resendIn <= 0"><button type="button" class="link" @click="resend()">ارسال دوباره‌ی کد</button></template>
+            </p>
+          </div>
+        </div>
+
+        <!-- Demo hint -->
+        <div class="mt-7 rounded-lg border border-dashed border-line-strong p-3.5 text-[12.5px] leading-6 text-muted">
+          <p class="mb-1 flex items-center gap-1.5 font-medium text-fg"><i class="ti ti-info-circle text-[16px] text-info"></i>اطلاعات ورود نمایشی</p>
+          <p>ایمیل: <span dir="ltr" class="font-medium text-fg">admin@example.com</span> یا موبایل <span dir="ltr" class="font-medium tabular-nums text-fg">09121234567</span></p>
+          <p>رمز عبور: <span dir="ltr" class="font-medium text-fg">Arman1405</span> · کد یک‌بارمصرف: <span dir="ltr" class="font-medium tabular-nums text-fg">123456</span></p>
+          <button type="button" class="link mt-1 text-[12.5px]" @click="fillDemo()">پر کردن خودکار فرم</button>
+        </div>
+
+        <p class="mt-6 text-center text-[13px] text-muted">حساب کاربری ندارید؟ <a href="#" class="link" @click.prevent="notify('info', 'درخواست دسترسی', 'برای ساخت حساب جدید با مدیر فروشگاه تماس بگیرید.')">درخواست دسترسی</a></p>
+      </div>
+
+      <p class="text-center text-[11.5px] text-subtle">© <span class="tabular-nums">1405</span> آرمان · <a href="#" class="hover:text-fg">حریم خصوصی</a> · <a href="#" class="hover:text-fg">شرایط استفاده</a></p>
+    </main>
+
+    <!-- ===================== Brand panel (desktop) ===================== -->
+    <aside class="relative hidden overflow-hidden bg-primary text-primary-fg lg:flex lg:flex-col lg:justify-between lg:p-12" aria-label="معرفی آرمان">
+      <!-- decorative shapes -->
+      <div class="pointer-events-none absolute -top-24 -end-24 size-80 rounded-full bg-primary-fg/[.07]" aria-hidden="true"></div>
+      <div class="pointer-events-none absolute -bottom-32 -start-20 size-96 rounded-full border-[40px] border-primary-fg/[.06]" aria-hidden="true"></div>
+      <div class="pointer-events-none absolute inset-0 opacity-[.07]" aria-hidden="true" style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 22px 22px;"></div>
+
+      <div class="relative">
+        <span class="inline-flex items-center gap-2 rounded-full bg-primary-fg/10 px-3 py-1 text-[12px] font-medium"><i class="ti ti-sparkles text-[15px]"></i>نسخه‌ی <span dir="ltr" class="tabular-nums">1.0.0</span> منتشر شد</span>
+      </div>
+
+      <!-- Illustration composition -->
+      <div class="relative mx-auto w-full max-w-md" aria-hidden="true">
+        <div class="rounded-2xl border border-primary-fg/15 bg-primary-fg/[.08] p-5 backdrop-blur-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[12px] opacity-75">درآمد این ماه</p>
+              <p class="mt-1 text-[26px] font-bold tabular-nums" dir="ltr">1,284.5</p>
+            </div>
+            <span class="grid size-11 place-items-center rounded-xl bg-primary-fg/15"><i class="ti ti-wallet text-[22px]"></i></span>
+          </div>
+          <div class="mt-5 flex h-28 items-end gap-2" dir="ltr">
+            <span class="flex-1 rounded-t-md bg-primary-fg/25" style="height:38%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/25" style="height:55%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/25" style="height:46%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/25" style="height:70%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/25" style="height:62%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/40" style="height:84%"></span>
+            <span class="flex-1 rounded-t-md bg-primary-fg/80" style="height:100%"></span>
+          </div>
+        </div>
+        <div class="absolute -bottom-8 -start-6 flex items-center gap-3 rounded-xl border border-primary-fg/15 bg-primary-fg/[.12] p-3 pe-4 backdrop-blur-md">
+          <span class="grid size-9 place-items-center rounded-lg bg-primary-fg/20"><i class="ti ti-shopping-bag text-[19px]"></i></span>
+          <div class="text-[12px] leading-5"><p class="opacity-75">سفارش‌های امروز</p><p class="font-bold tabular-nums">142</p></div>
+        </div>
+        <div class="absolute -top-6 -end-5 flex items-center gap-2 rounded-xl border border-primary-fg/15 bg-primary-fg/[.12] px-3 py-2 text-[12px] font-semibold backdrop-blur-md">
+          <i class="ti ti-trending-up text-[16px]"></i><span dir="ltr" class="tabular-nums">+12.5%</span>
+        </div>
+      </div>
+
+      <div class="relative">
+        <p class="text-[22px] leading-10 font-bold">همه‌ی فروشگاه، در یک نگاه.</p>
+        <p class="mt-2 max-w-md text-[13.5px] leading-7 opacity-80">سفارش‌ها، موجودی انبار، مشتریان و گزارش‌های فروش را از یک پنل ساده و سریع مدیریت کنید.</p>
+        <div class="mt-6 flex items-center gap-3">
+          <div class="avatar-group">
+            <span class="avatar avatar-sm bg-primary-fg/20 text-primary-fg ring-primary">س</span>
+            <span class="avatar avatar-sm bg-primary-fg/20 text-primary-fg ring-primary">ا</span>
+            <span class="avatar avatar-sm bg-primary-fg/20 text-primary-fg ring-primary">ن</span>
+          </div>
+          <p class="text-[12.5px] opacity-80">بیش از <span class="tabular-nums">1,200</span> فروشگاه به آرمان اعتماد کرده‌اند.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    const DEMO = { ids: ['admin@example.com', '09121234567'], pass: 'Arman1405', code: '123456' };
+
+    function loginPage() {
+      return {
+        mode: 'password',
+        form: { id: '', pass: '', remember: true },
+        errors: { id: '', pass: '', phone: '', code: '' },
+        error: '',
+        showPass: false,
+        caps: false,
+        loading: false,
+        phone: '',
+        otpStep: 'phone',
+        code: '',
+        resendIn: 0,
+        timer: null,
+
+        setMode(m) { this.mode = m; this.error = ''; },
+        clock(s) { return Arman.pad2(Math.floor(s / 60)) + ':' + Arman.pad2(s % 60); },
+        fillDemo() {
+          if (this.mode === 'password') { this.form.id = DEMO.ids[0]; this.form.pass = DEMO.pass; }
+          else { this.phone = DEMO.ids[1]; }
+          this.errors = { id: '', pass: '', phone: '', code: '' };
+        },
+        validate() {
+          const id = this.form.id;
+          this.errors.id = !id ? 'ایمیل یا شماره‌ی موبایل را وارد کنید.'
+            : (!Arman.isEmail(id) && !Arman.isMobile(id)) ? 'ایمیل یا شماره‌ی موبایل معتبر نیست.' : '';
+          this.errors.pass = !this.form.pass ? 'رمز عبور را وارد کنید.' : '';
+          return !this.errors.id && !this.errors.pass;
+        },
+        async submitPassword() {
+          this.error = '';
+          if (!this.validate()) return;
+          this.loading = true;
+          await sleep(900);
+          const ok = DEMO.ids.includes(this.form.id.toLowerCase()) && this.form.pass === DEMO.pass;
+          if (!ok) {
+            this.loading = false;
+            this.error = 'ایمیل، شماره‌ی موبایل یا رمز عبور اشتباه است. دوباره تلاش کنید.';
+            return;
+          }
+          this.success();
+        },
+        async sendCode() {
+          this.error = '';
+          if (!Arman.isMobile(this.phone)) { this.errors.phone = 'شماره‌ی موبایل باید 11 رقم باشد و با 09 شروع شود.'; return; }
+          this.loading = true;
+          await sleep(800);
+          this.loading = false;
+          this.otpStep = 'code';
+          this.code = '';
+          this.startTimer();
+          notify('info', 'کد ورود فرستاده شد', 'کد نمایشی 123456 است.');
+        },
+        startTimer() {
+          clearInterval(this.timer);
+          this.resendIn = 60;
+          this.timer = setInterval(() => { this.resendIn--; if (this.resendIn <= 0) clearInterval(this.timer); }, 1000);
+        },
+        resend() { this.startTimer(); this.code = ''; this.errors.code = ''; notify('success', 'کد جدید فرستاده شد', 'پیامک تا چند لحظه‌ی دیگر می‌رسد.'); },
+        async verifyCode(c) {
+          if (this.loading || String(c).length < 6) return;
+          this.errors.code = '';
+          this.loading = true;
+          await sleep(700);
+          if (c !== DEMO.code) {
+            this.loading = false;
+            this.errors.code = 'کد واردشده درست نیست.';
+            return;
+          }
+          this.success();
+        },
+        success() {
+          notify('success', 'خوش آمدید', 'در حال انتقال به داشبورد…');
+          setTimeout(() => { window.location.href = 'index.html'; }, 600);
+        },
+      };
+    }
+  </script>
+</body>
+</html>
