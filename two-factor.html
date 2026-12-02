@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تأیید دومرحله‌ای · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body class="min-h-screen">
+  <a href="#main" class="sr-only z-[100] rounded-lg bg-primary px-4 py-2 text-primary-fg focus:not-sr-only focus:fixed focus:top-3 focus:start-3">رفتن به محتوای اصلی</a>
+
+  <div class="flex min-h-screen flex-col px-4 py-6 sm:px-6">
+    <div class="mx-auto flex w-full max-w-5xl items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2.5" aria-label="آرمان، صفحه‌ی اصلی">
+        <span class="grid size-9 place-items-center rounded-lg bg-primary text-primary-fg"><i class="ti ti-layout-grid text-[19px]"></i></span>
+        <span class="text-[15px] font-bold">آرمان</span>
+      </a>
+      <button type="button" x-data class="icon-btn" @click="$store.theme.toggle()" :aria-label="$store.theme.dark ? 'حالت روشن' : 'حالت تاریک'">
+        <i class="ti text-[20px]" :class="$store.theme.dark ? 'ti-sun' : 'ti-moon'"></i>
+      </button>
+    </div>
+
+    <main id="main" class="flex flex-1 items-center justify-center py-10" x-data="twoFactorPage()">
+      <div class="w-full max-w-[420px]">
+        <div class="card p-6 text-center sm:p-8">
+          <!-- Icon composition -->
+          <div class="relative mx-auto size-20" aria-hidden="true">
+            <span class="absolute inset-0 rounded-2xl bg-primary/10 rotate-6"></span>
+            <span class="absolute inset-0 grid place-items-center rounded-2xl border border-line bg-surface shadow-card">
+              <i class="ti text-[34px] text-primary" :class="mode === 'code' ? 'ti-shield-lock' : 'ti-lifebuoy'"></i>
+            </span>
+            <span class="absolute -bottom-1.5 -end-1.5 grid size-7 place-items-center rounded-full bg-success text-white ring-4 ring-surface dark:text-canvas"><i class="ti ti-check text-[15px]"></i></span>
+          </div>
+
+          <h1 class="mt-6 text-[21px] font-bold" x-text="mode === 'code' ? 'تأیید دومرحله‌ای' : 'ورود با کد بازیابی'"></h1>
+
+          <!-- Authenticator / SMS code -->
+          <div x-show="mode === 'code'">
+            <p class="mt-1.5 text-[13.5px] leading-7 text-muted">
+              <span x-show="channel === 'app'">کد 6 رقمی برنامه‌ی احراز هویت خود را وارد کنید.</span>
+              <span x-show="channel === 'sms'" x-cloak>کد 6 رقمی پیامک‌شده به <span dir="ltr" class="font-medium tabular-nums text-fg">0912 *** 4567</span> را وارد کنید.</span>
+            </p>
+
+            <form class="mt-6" novalidate @submit.prevent="verify(code)">
+              <p class="sr-only" id="tf-label">کد تأیید 6 رقمی</p>
+              <div x-data="otpInput({ length: 6 })" x-model="code" data-ui="otp" role="group" aria-labelledby="tf-label"
+                   x-effect="invalid = !!error" @otp-complete="verify($event.detail)" :class="shake && 'animate-[shake_.35s]'"></div>
+              <p x-show="error" x-cloak class="help-error justify-center" role="alert"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="error"></span></p>
+              <p x-show="!error" class="help">کد نمایشی: <span dir="ltr" class="font-medium tabular-nums text-fg">123456</span></p>
+
+              <label class="mt-5 flex cursor-pointer items-center justify-center gap-2.5 text-[13px]">
+                <input type="checkbox" class="check" x-model="trust">
+                این دستگاه را تا <span class="tabular-nums">30</span> روز به خاطر بسپار
+              </label>
+
+              <button type="submit" class="btn btn-primary btn-lg btn-block mt-5" :disabled="loading || code.length < 6">
+                <span x-show="loading" x-cloak class="spinner size-4"></span>
+                <span x-text="loading ? 'در حال بررسی…' : 'تأیید و ورود'"></span>
+              </button>
+            </form>
+
+            <div class="mt-5 rounded-lg bg-canvas p-3 text-[12.5px] text-muted">
+              <template x-if="channel === 'app'">
+                <p>به برنامه دسترسی ندارید؟ <button type="button" class="link" @click="useSms()">کد را با پیامک بفرستید</button></p>
+              </template>
+              <template x-if="channel === 'sms'">
+                <p>
+                  <template x-if="resendIn > 0"><span>ارسال دوباره‌ی پیامک تا <span dir="ltr" class="font-medium tabular-nums text-fg" x-text="clock(resendIn)"></span> دیگر</span></template>
+                  <template x-if="resendIn <= 0"><button type="button" class="link" @click="resend()">ارسال دوباره‌ی پیامک</button></template>
+                </p>
+              </template>
+            </div>
+          </div>
+
+          <!-- Recovery code -->
+          <form x-show="mode === 'recovery'" x-cloak class="mt-1.5 text-start" novalidate @submit.prevent="verifyRecovery()">
+            <p class="text-center text-[13.5px] leading-7 text-muted">یکی از کدهای بازیابی را که هنگام فعال‌سازی ذخیره کرده‌اید وارد کنید. هر کد فقط یک بار کار می‌کند.</p>
+            <div class="mt-6">
+              <label class="label" for="tf-recovery">کد بازیابی</label>
+              <input id="tf-recovery" x-ref="recovery" type="text" dir="ltr" autocomplete="off" spellcheck="false" maxlength="9" class="input input-lg field-ltr text-center font-semibold tracking-[.2em] uppercase"
+                     :class="error && 'is-invalid'" x-model="recovery" @input="formatRecovery()" placeholder="XXXX-XXXX" aria-describedby="tf-recovery-help">
+              <p x-show="error" x-cloak class="help-error" role="alert"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="error"></span></p>
+              <p x-show="!error" id="tf-recovery-help" class="help">نمونه‌ی نمایشی: <span dir="ltr" class="font-medium text-fg">A7K2-9QX4</span></p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block mt-5" :disabled="loading">
+              <span x-show="loading" x-cloak class="spinner size-4"></span>
+              <span x-text="loading ? 'در حال بررسی…' : 'ورود با کد بازیابی'"></span>
+            </button>
+          </form>
+
+          <div class="mt-6 border-t border-line pt-5 text-[13px]">
+            <button type="button" class="link" @click="switchMode()" x-text="mode === 'code' ? 'استفاده از کد بازیابی' : 'بازگشت به کد تأیید'"></button>
+          </div>
+        </div>
+
+        <p class="mt-6 text-center text-[13px] text-muted">
+          <a href="login.html" class="inline-flex items-center gap-1 font-medium text-fg hover:text-primary"><i class="ti ti-arrow-right text-[16px]"></i>ورود با حساب دیگر</a>
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <style>
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  </style>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    function twoFactorPage() {
+      return {
+        mode: 'code',
+        channel: 'app',
+        code: '',
+        recovery: '',
+        trust: true,
+        error: '',
+        shake: false,
+        loading: false,
+        resendIn: 0,
+        timer: null,
+
+        clock(s) { return Arman.pad2(Math.floor(s / 60)) + ':' + Arman.pad2(s % 60); },
+        switchMode() {
+          this.mode = this.mode === 'code' ? 'recovery' : 'code';
+          this.error = '';
+          this.$nextTick(() => {
+            if (this.mode === 'recovery') this.$refs.recovery.focus();
+            else { const b = this.$root.querySelector('[data-otp="0"]'); b && b.focus(); }
+          });
+        },
+        useSms() {
+          this.channel = 'sms';
+          this.code = '';
+          this.error = '';
+          this.startTimer();
+          notify('info', 'پیامک فرستاده شد', 'کد تأیید به شماره‌ی موبایل ثبت‌شده فرستاده شد.');
+        },
+        startTimer() {
+          clearInterval(this.timer);
+          this.resendIn = 90;
+          this.timer = setInterval(() => { this.resendIn--; if (this.resendIn <= 0) clearInterval(this.timer); }, 1000);
+        },
+        resend() { this.startTimer(); this.code = ''; this.error = ''; notify('success', 'کد جدید فرستاده شد', 'پیامک تا چند لحظه‌ی دیگر می‌رسد.'); },
+        fail(msg) {
+          this.error = msg;
+          this.shake = true;
+          setTimeout(() => { this.shake = false; }, 400);
+        },
+        async verify(c) {
+          if (this.loading || String(c).length < 6) return;
+          this.error = '';
+          this.loading = true;
+          await sleep(700);
+          this.loading = false;
+          if (c !== '123456') { this.fail('کد واردشده درست نیست. کد تازه را از برنامه بخوانید.'); return; }
+          this.done();
+        },
+        formatRecovery() {
+          const raw = this.recovery.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+          this.recovery = raw.length > 4 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
+          this.error = '';
+        },
+        async verifyRecovery() {
+          if (this.recovery.length < 9) { this.error = 'کد بازیابی 8 نویسه دارد؛ مثل A7K2-9QX4.'; return; }
+          this.loading = true;
+          await sleep(800);
+          this.loading = false;
+          if (this.recovery !== 'A7K2-9QX4') { this.error = 'این کد بازیابی معتبر نیست یا قبلاً استفاده شده است.'; return; }
+          this.done();
+        },
+        done() {
+          this.loading = true;
+          notify('success', 'هویت شما تأیید شد', 'در حال انتقال به داشبورد…');
+          setTimeout(() => { window.location.href = 'index.html'; }, 700);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

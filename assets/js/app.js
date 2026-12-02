@@ -775,14 +775,14 @@ document.addEventListener('alpine:init', () => {
     setAt(i, ch) {
       const arr = this.digits; arr[i] = ch;
       this.value = arr.join('').slice(0, this.length);
-      if (this.value.length === this.length && !arr.includes('')) this.$dispatch('otp-complete', this.value);
+      if (this.value.length === this.length && !arr.includes('')) this.$nextTick(() => this.$dispatch('otp-complete', this.value));
     },
     onInput(e, i) {
       const ch = e.target.value.replace(/\D/g, '').slice(-1);
       e.target.value = ch;
       const arr = this.digits; arr[i] = ch; this.value = arr.join('');
       if (ch && i < this.length - 1) this.box(i + 1).focus();
-      if (arr.every(Boolean)) this.$dispatch('otp-complete', this.value);
+      if (arr.every(Boolean)) this.$nextTick(() => this.$dispatch('otp-complete', this.value));
     },
     onKey(e, i) {
       if (e.key === 'Backspace' && !e.target.value && i > 0) { e.preventDefault(); const arr = this.digits; arr[i - 1] = ''; this.value = arr.join(''); this.box(i - 1).focus(); }
@@ -795,7 +795,7 @@ document.addEventListener('alpine:init', () => {
       if (!t) return;
       this.value = t;
       this.$nextTick(() => { this.box(Math.min(t.length, this.length - 1)).focus(); });
-      if (t.length === this.length) this.$dispatch('otp-complete', t);
+      if (t.length === this.length) this.$nextTick(() => this.$dispatch('otp-complete', t));
     },
     reset() { this.value = ''; this.$nextTick(() => this.box(0).focus()); },
   }));

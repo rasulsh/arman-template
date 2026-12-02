@@ -304,7 +304,7 @@ const LAYOUT = (() => {
         <button type="button" @click="open = !open" :aria-expanded="String(open)" aria-haspopup="true" aria-label="منوی حساب کاربری"
                 class="flex items-center gap-2.5 rounded-lg p-1 transition hover:bg-fg/5 sm:pe-2 outline-none focus-visible:ring-4 focus-visible:ring-primary/20">
           <span class="grid size-8 place-items-center rounded-full bg-linear-to-br from-primary to-info text-[13px] font-bold text-white">ع</span>
-          <span class="hidden text-start leading-tight sm:block">
+          <span class="hidden text-start leading-tight whitespace-nowrap sm:block">
             <span class="block text-[13px] font-semibold">علی رضایی</span>
             <span class="block text-[11px] text-subtle">مدیر کل</span>
           </span>
