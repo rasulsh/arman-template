@@ -1189,13 +1189,13 @@
       return {
         scopes,
         keys: [
-          { id: 1, name: 'اتصال انبار مرکزی', key: 'ak_live_7Fq2xP9mL4vR8sT1wZ6nB3cY', scopes: ['products:read', 'products:write'], created: '1405/06/02', lastUsed: '1405/09/11 10:40', revealed: false },
-          { id: 2, name: 'نرم‌افزار حسابداری', key: 'ak_live_K3dH8jN2pQ5rW9tV1xA7mE4u', scopes: ['orders:read', 'reports:read'], created: '1405/07/15', lastUsed: '1405/09/10 23:05', revealed: false },
-          { id: 3, name: 'اپلیکیشن موبایل', key: 'ak_live_Z9bC4fG7hJ2kL5mN8pQ1rS6t', scopes: ['products:read', 'orders:read', 'orders:write', 'customers:read'], created: '1405/08/28', lastUsed: '', revealed: false },
+          { id: 1, name: 'اتصال انبار مرکزی', key: 'demo_api_key_xxxxxxxxxxxx0001', scopes: ['products:read', 'products:write'], created: '1405/06/02', lastUsed: '1405/09/11 10:40', revealed: false },
+          { id: 2, name: 'نرم‌افزار حسابداری', key: 'demo_api_key_xxxxxxxxxxxx0002', scopes: ['orders:read', 'reports:read'], created: '1405/07/15', lastUsed: '1405/09/10 23:05', revealed: false },
+          { id: 3, name: 'اپلیکیشن موبایل', key: 'demo_api_key_xxxxxxxxxxxx0003', scopes: ['products:read', 'orders:read', 'orders:write', 'customers:read'], created: '1405/08/28', lastUsed: '', revealed: false },
         ],
         fresh: null,
         create: { open: false, name: '', scopes: [], expiry: '90', errors: {}, busy: false },
-        webhook: { url: 'https://erp.example.com/hooks/orders', secret: 'whsec_3Jx8Lq2Vn7Rt5Kp9Mz4Yb6Wc', show: false, error: '', testing: false, saving: false },
+        webhook: { url: 'https://erp.example.com/hooks/orders', secret: 'demo_webhook_secret_xxxxxxxx', show: false, error: '', testing: false, saving: false },
         mask(k) { return k.slice(0, 8) + '•'.repeat(12) + k.slice(-4); },
         scopeLabel(id) { const s = scopes.find((x) => x.id === id); return s ? s.label : id; },
         openCreate() {
@@ -1211,7 +1211,7 @@
           this.create.busy = true;
           await sleep(700);
           const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-          const key = 'ak_live_' + Array.from({ length: 24 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+          const key = 'demo_key_' + Array.from({ length: 24 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
           const k = { id: Date.now(), name: this.create.name, key, scopes: [...this.create.scopes], created: Jalali.todayStr(), lastUsed: '', revealed: false };
           this.keys = [k, ...this.keys];
           this.fresh = { name: k.name, key };
