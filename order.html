@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>جزئیات سفارش · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="order" data-crumb="PS-10482">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="orderPage()">
+
+      <!-- Page header -->
+      <section class="page-header">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="page-title">سفارش <span dir="ltr" class="tabular-nums">#PS-10482</span></h1>
+            <span class="badge badge-dot" :class="current.cls" x-text="current.label"></span>
+            <span class="badge badge-dot" :class="paid ? 'badge-success' : 'badge-warning'" x-text="paid ? 'پرداخت‌شده' : 'در انتظار پرداخت'"></span>
+          </div>
+          <p class="page-sub flex flex-wrap items-center gap-x-2">
+            <span class="flex items-center gap-1"><i class="ti ti-calendar-event text-[15px]"></i>ثبت در <span class="tabular-nums" dir="ltr">1405/09/11</span> ساعت <span class="tabular-nums">14:20</span></span>
+            <span class="text-line-strong">•</span>
+            <span>از طریق وب‌سایت</span>
+            <span class="text-line-strong">•</span>
+            <span><span class="tabular-nums" x-text="items.length"></span> قلم کالا</span>
+          </p>
+        </div>
+        <div class="page-actions">
+          <a href="invoice.html" class="btn btn-secondary"><i class="ti ti-printer text-[17px] text-muted"></i>چاپ فاکتور</a>
+          <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape.stop="close(true)">
+            <button type="button" x-ref="trigger" class="btn btn-secondary" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu">
+              <i class="ti ti-dots text-[17px] text-muted"></i>عملیات بیشتر
+            </button>
+            <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-56" role="menu" @keydown="menuKeys($event)">
+              <button type="button" class="menu-item" role="menuitem" @click="close(); $copy('PS-10482', 'شماره‌ی سفارش کپی شد.')"><i class="ti ti-copy text-[17px] text-muted"></i>کپی شماره‌ی سفارش</button>
+              <button type="button" class="menu-item" role="menuitem" @click="close(); notify('success', 'پیامک ارسال شد', 'وضعیت سفارش برای مشتری پیامک شد.')"><i class="ti ti-message-2 text-[17px] text-muted"></i>ارسال پیامک وضعیت</button>
+              <button type="button" class="menu-item" role="menuitem" @click="close(); notify('info', 'درخواست مرجوعی', 'فرم ثبت مرجوعی برای این سفارش آماده شد.')"><i class="ti ti-arrow-back-up text-[17px] text-muted"></i>ثبت مرجوعی</button>
+              <div class="menu-sep"></div>
+              <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="close(); cancelOrder()"><i class="ti ti-circle-x text-[17px]"></i>لغو سفارش</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" @click="openStatus()"><i class="ti ti-refresh text-[17px]"></i>تغییر وضعیت</button>
+        </div>
+      </section>
+
+      <!-- Progress strip -->
+      <section class="card p-5" aria-label="مراحل سفارش">
+        <ol class="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          <template x-for="(s, i) in flow" :key="s.id">
+            <li class="flex items-center gap-3 sm:flex-col sm:items-start">
+              <div class="flex items-center gap-2 sm:w-full">
+                <span class="grid size-8 shrink-0 place-items-center rounded-full text-[15px]"
+                      :class="i < stepIndex ? 'bg-success text-white dark:text-canvas' : (i === stepIndex ? 'bg-primary text-primary-fg ring-4 ring-primary/15' : 'bg-fg/5 text-subtle')">
+                  <i class="ti" :class="i < stepIndex ? 'ti-check' : 'ti-' + s.icon"></i>
+                </span>
+                <span class="hidden h-0.5 flex-1 rounded-full sm:block" :class="i < stepIndex ? 'bg-success' : 'bg-line'" x-show="i < flow.length - 1"></span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[13px] font-medium" :class="i <= stepIndex ? 'text-fg' : 'text-muted'" x-text="s.label"></p>
+                <p class="text-[11.5px] text-subtle" x-text="s.time || 'در انتظار'"></p>
+              </div>
+            </li>
+          </template>
+        </ol>
+      </section>
+
+      <section class="grid gap-6 xl:grid-cols-12">
+        <!-- Left/main column -->
+        <div class="min-w-0 space-y-6 xl:col-span-8">
+
+          <!-- Items -->
+          <article class="card min-w-0">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">اقلام سفارش</h2>
+                <p class="card-sub">کالاهای این سفارش از انبار مرکزی تهران ارسال می‌شوند.</p>
+              </div>
+              <span class="badge badge-info"><i class="ti ti-building-warehouse text-[13px]"></i>انبار مرکزی</span>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+              <table class="table min-w-[600px]">
+                <thead>
+                  <tr>
+                    <th scope="col">کالا</th>
+                    <th scope="col">قیمت واحد</th>
+                    <th scope="col" class="text-center">تعداد</th>
+                    <th scope="col" class="text-end">جمع</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="it in items" :key="it.sku">
+                    <tr>
+                      <td>
+                        <div class="flex items-center gap-3">
+                          <span class="grid size-11 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-[22px]" :class="it.tone"><i class="ti" :class="'ti-' + it.icon"></i></span>
+                          <div class="min-w-0">
+                            <p class="font-medium" x-text="it.name"></p>
+                            <p class="mt-0.5 text-[11.5px] text-subtle">کد کالا: <span dir="ltr" class="tabular-nums" x-text="it.sku"></span><span x-show="it.variant"> · <span x-text="it.variant"></span></span></p>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="whitespace-nowrap"><span class="tabular-nums" x-text="fmt(it.price)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                      <td class="text-center tabular-nums" x-text="it.qty"></td>
+                      <td class="whitespace-nowrap text-end"><span class="font-semibold tabular-nums" x-text="fmt(it.price * it.qty)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="border-t border-line px-5 py-4">
+              <dl class="dl ms-auto max-w-sm">
+                <div><dt>جمع اقلام</dt><dd><span class="tabular-nums" x-text="fmt(subtotal)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+                <div><dt>تخفیف <span class="badge badge-success ms-1" dir="ltr">YALDA5</span></dt><dd class="text-success"><span dir="ltr" class="tabular-nums" x-text="'-' + fmt(discount)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+                <div><dt>هزینه‌ی ارسال <span class="text-[11.5px] text-subtle">(پست پیشتاز)</span></dt><dd><span class="tabular-nums" x-text="fmt(shipping)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+                <div><dt>مالیات بر ارزش افزوده <span class="text-[11.5px] text-subtle">(<span dir="ltr" class="tabular-nums">10%</span>)</span></dt><dd><span class="tabular-nums" x-text="fmt(tax)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+                <div class="!pt-3.5 text-[14.5px]"><dt class="font-semibold text-fg">مبلغ نهایی</dt><dd class="font-bold"><span class="tabular-nums" x-text="fmt(total)"></span> <span class="text-[12px] font-normal text-subtle">تومان</span></dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <!-- Timeline + notes -->
+          <div class="grid gap-6 lg:grid-cols-2">
+            <article class="card">
+              <div class="card-header-bordered">
+                <h2 class="card-title">تاریخچه‌ی وضعیت</h2>
+                <span class="text-[12px] text-subtle"><span class="tabular-nums" x-text="history.length"></span> رویداد</span>
+              </div>
+              <ol class="p-5">
+                <template x-for="(e, i) in history" :key="e.id">
+                  <li class="flex gap-3.5">
+                    <div class="flex flex-col items-center">
+                      <span class="grid size-8 shrink-0 place-items-center rounded-full" :class="tones[e.tone].soft"><i class="ti text-[16px]" :class="'ti-' + e.icon"></i></span>
+                      <span x-show="i < history.length - 1" class="my-1 w-px flex-1 bg-line"></span>
+                    </div>
+                    <div class="min-w-0 flex-1 pb-5" :class="i === history.length - 1 && 'pb-0'">
+                      <p class="text-[13px] font-medium leading-8" x-text="e.title"></p>
+                      <p x-show="e.note" class="text-[12.5px] leading-6 text-muted" x-text="e.note"></p>
+                      <p class="mt-0.5 text-[11.5px] text-subtle"><span x-text="e.by"></span> · <span class="tabular-nums" x-text="e.time"></span></p>
+                    </div>
+                  </li>
+                </template>
+              </ol>
+            </article>
+
+            <article class="card flex flex-col">
+              <div class="card-header-bordered">
+                <div>
+                  <h2 class="card-title">یادداشت‌های داخلی</h2>
+                  <p class="card-sub">فقط برای مدیران نمایش داده می‌شود.</p>
+                </div>
+                <i class="ti ti-lock text-[18px] text-subtle" aria-hidden="true"></i>
+              </div>
+              <ul class="flex-1 space-y-4 p-5" aria-live="polite">
+                <template x-for="n in notes" :key="n.id">
+                  <li class="flex gap-3">
+                    <span class="avatar avatar-sm" :class="avatarTone(n.author)" x-text="initial(n.author)"></span>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[12px]"><span class="font-semibold" x-text="n.author"></span> <span class="text-subtle" x-text="n.time"></span></p>
+                      <p class="mt-1 rounded-lg rounded-ss-sm bg-fg/[.04] px-3 py-2 text-[13px] leading-6" x-text="n.text"></p>
+                    </div>
+                  </li>
+                </template>
+                <li x-show="!notes.length" class="py-6 text-center text-[12.5px] text-muted">هنوز یادداشتی ثبت نشده است.</li>
+              </ul>
+              <form class="border-t border-line p-4" @submit.prevent="addNote()">
+                <label for="note-text" class="sr-only">یادداشت جدید</label>
+                <textarea id="note-text" x-model="noteText" rows="2" maxlength="400" class="textarea min-h-0" :class="noteError && 'is-invalid'" placeholder="یادداشتی برای همکاران بنویسید…" @keydown.ctrl.enter="addNote()" @keydown.meta.enter="addNote()"></textarea>
+                <p x-show="noteError" x-cloak class="help-error"><i class="ti ti-alert-circle text-[13px]"></i>متن یادداشت را وارد کنید.</p>
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                  <span class="text-[11.5px] text-subtle"><span class="tabular-nums" x-text="noteText.length"></span>/<span class="tabular-nums">400</span></span>
+                  <button type="submit" class="btn btn-primary btn-sm" :disabled="savingNote">
+                    <i class="ti text-[16px]" :class="savingNote ? 'ti-loader-2 animate-spin' : 'ti-send'"></i>ثبت یادداشت
+                  </button>
+                </div>
+              </form>
+            </article>
+          </div>
+        </div>
+
+        <!-- Side column -->
+        <div class="min-w-0 space-y-6 xl:col-span-4">
+          <!-- Customer -->
+          <article class="card">
+            <div class="card-header-bordered">
+              <h2 class="card-title">مشتری</h2>
+              <a href="customer.html" class="link text-[12.5px]">مشاهده‌ی پروفایل</a>
+            </div>
+            <div class="p-5">
+              <div class="flex items-center gap-3">
+                <span class="avatar avatar-lg bg-success/15 text-success">س</span>
+                <div class="min-w-0">
+                  <p class="font-semibold">سارا محمدی</p>
+                  <p class="text-[12px] text-subtle">مشتری از <span class="tabular-nums" dir="ltr">1402/03/18</span> · <span class="tabular-nums">14</span> سفارش</p>
+                </div>
+              </div>
+              <ul class="mt-4 space-y-2.5 text-[13px]">
+                <li class="flex items-center gap-2.5"><i class="ti ti-mail text-[17px] text-subtle"></i><span dir="ltr" class="truncate">sara.mohammadi@example.com</span>
+                  <button type="button" class="icon-btn ms-auto size-7" @click="$copy('sara.mohammadi@example.com', 'ایمیل مشتری کپی شد.')" aria-label="کپی ایمیل"><i class="ti ti-copy text-[15px]"></i></button></li>
+                <li class="flex items-center gap-2.5"><i class="ti ti-phone text-[17px] text-subtle"></i><span dir="ltr" class="tabular-nums">0912 345 6789</span>
+                  <button type="button" class="icon-btn ms-auto size-7" @click="$copy('09123456789', 'شماره‌ی تماس کپی شد.')" aria-label="کپی شماره‌ی تماس"><i class="ti ti-copy text-[15px]"></i></button></li>
+              </ul>
+            </div>
+          </article>
+
+          <!-- Shipping -->
+          <article class="card">
+            <div class="card-header-bordered">
+              <h2 class="card-title">نشانی ارسال</h2>
+              <span class="badge badge-muted"><i class="ti ti-mailbox text-[13px]"></i>پست پیشتاز</span>
+            </div>
+            <div class="space-y-3 p-5 text-[13px]">
+              <p class="leading-7">تهران، خیابان شریعتی، بالاتر از پل صدر، کوچه‌ی گلستان، پلاک <span class="tabular-nums">24</span>، واحد <span class="tabular-nums">7</span></p>
+              <dl class="dl">
+                <div><dt>گیرنده</dt><dd>سارا محمدی</dd></div>
+                <div><dt>کد پستی</dt><dd><span dir="ltr" class="tabular-nums">19389-74512</span></dd></div>
+                <div><dt>کد رهگیری</dt><dd class="flex items-center gap-1.5"><span dir="ltr" class="tabular-nums">2240918377410</span>
+                  <button type="button" class="icon-btn size-7" @click="$copy('2240918377410', 'کد رهگیری مرسوله کپی شد.')" aria-label="کپی کد رهگیری"><i class="ti ti-copy text-[15px]"></i></button></dd></div>
+                <div><dt>زمان تحویل تخمینی</dt><dd><span class="tabular-nums" dir="ltr">1405/09/14</span></dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <!-- Payment -->
+          <article class="card">
+            <div class="card-header-bordered">
+              <h2 class="card-title">اطلاعات پرداخت</h2>
+              <span class="badge badge-dot" :class="paid ? 'badge-success' : 'badge-warning'" x-text="paid ? 'موفق' : 'در انتظار'"></span>
+            </div>
+            <div class="p-5">
+              <div class="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
+                <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-credit-card text-[20px]"></i></span>
+                <div class="min-w-0 flex-1 text-[13px]">
+                  <p class="font-medium">درگاه پرداخت اینترنتی</p>
+                  <p class="text-[12px] text-subtle">کارت <span dir="ltr" class="tabular-nums">6037-99**-****-4821</span></p>
+                </div>
+              </div>
+              <dl class="dl mt-3">
+                <div><dt>شماره‌ی تراکنش</dt><dd><span dir="ltr" class="tabular-nums">TRX-88412097</span></dd></div>
+                <div><dt>کد مرجع</dt><dd><span dir="ltr" class="tabular-nums">163992045178</span></dd></div>
+                <div><dt>زمان پرداخت</dt><dd><span dir="ltr" class="tabular-nums">1405/09/11</span> · <span class="tabular-nums">14:21</span></dd></div>
+                <div><dt>مبلغ پرداخت‌شده</dt><dd><span class="tabular-nums" x-text="fmt(paid ? total : 0)"></span> <span class="text-[11.5px] font-normal text-subtle">تومان</span></dd></div>
+              </dl>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Change status modal -->
+      <div x-show="statusModal" x-cloak class="overlay" @keydown.escape="statusModal = false">
+        <div x-show="statusModal" x-transition.opacity class="overlay-backdrop" @click="statusModal = false"></div>
+        <div x-show="statusModal" x-trap.noscroll.inert="statusModal"
+             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal" role="dialog" aria-modal="true" aria-labelledby="st-title">
+          <div class="modal-header">
+            <div class="flex gap-3">
+              <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-refresh text-[21px]"></i></span>
+              <div>
+                <h2 id="st-title" class="modal-title">تغییر وضعیت سفارش</h2>
+                <p class="mt-0.5 text-[12.5px] text-muted">وضعیت فعلی: <span class="font-medium text-fg" x-text="current.label"></span></p>
+              </div>
+            </div>
+            <button type="button" class="icon-btn size-8" @click="statusModal = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+          <form class="contents" @submit.prevent="saveStatus()">
+            <div class="modal-body space-y-4">
+              <fieldset>
+                <legend class="label">وضعیت جدید</legend>
+                <div class="grid gap-2 sm:grid-cols-2">
+                  <template x-for="s in statuses" :key="s.id">
+                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-[13px] transition"
+                           :class="draft.status === s.id ? 'border-primary bg-primary/5' : 'border-line hover:border-line-strong'">
+                      <input type="radio" name="order-status" class="radio" :value="s.id" x-model="draft.status">
+                      <span class="size-2 rounded-full" :class="s.dot"></span>
+                      <span x-text="s.label"></span>
+                    </label>
+                  </template>
+                </div>
+              </fieldset>
+              <div>
+                <label class="label" for="st-note">توضیح برای تاریخچه</label>
+                <textarea id="st-note" class="textarea" rows="3" x-model="draft.note" placeholder="مثلاً: مرسوله تحویل پست شد."></textarea>
+              </div>
+              <label class="flex items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" x-model="draft.notify">به مشتری پیامک اطلاع‌رسانی ارسال شود</label>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" @click="statusModal = false">انصراف</button>
+              <button type="submit" class="btn btn-primary" :disabled="saving || draft.status === status">
+                <i class="ti text-[17px]" :class="saving ? 'ti-loader-2 animate-spin' : 'ti-check'"></i>
+                <span x-text="saving ? 'در حال ذخیره…' : 'ثبت وضعیت'"></span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const ORDER_STATUSES = [
+      { id: 'pending',    label: 'در انتظار تأیید', cls: 'badge-warning', dot: 'bg-warning', icon: 'clock',          tone: 'warning' },
+      { id: 'processing', label: 'در حال آماده‌سازی', cls: 'badge-info',   dot: 'bg-info',    icon: 'package',        tone: 'info' },
+      { id: 'shipped',    label: 'ارسال‌شده',        cls: 'badge-primary', dot: 'bg-primary', icon: 'truck-delivery', tone: 'primary' },
+      { id: 'delivered',  label: 'تحویل‌شده',        cls: 'badge-success', dot: 'bg-success', icon: 'circle-check',   tone: 'success' },
+      { id: 'cancelled',  label: 'لغوشده',           cls: 'badge-danger',  dot: 'bg-danger',  icon: 'circle-x',       tone: 'error' },
+    ];
+
+    function orderPage() {
+      return {
+        tones: TONES,
+        statuses: ORDER_STATUSES,
+        status: 'processing',
+        paid: true,
+        statusModal: false,
+        saving: false,
+        draft: { status: 'processing', note: '', notify: true },
+        noteText: '', noteError: false, savingNote: false,
+        items: [
+          { sku: 'PS5-SLIM-DE', name: 'کنسول بازی نسل پنجم، نسخه‌ی اسلیم دیجیتال', variant: 'سفید، 1 ترابایت', price: 14200000, qty: 1, icon: 'device-gamepad-2', tone: 'text-primary' },
+          { sku: 'DS-WL-BLK', name: 'دسته‌ی بازی بی‌سیم', variant: 'مشکی', price: 2350000, qty: 1, icon: 'device-gamepad', tone: 'text-info' },
+          { sku: 'GC-500', name: 'گیفت کارت 500 هزار تومانی', variant: '', price: 500000, qty: 2, icon: 'gift-card', tone: 'text-warning' },
+        ],
+        flow: [
+          { id: 'pending', label: 'ثبت سفارش', icon: 'shopping-cart', time: '1405/09/11 · 14:20' },
+          { id: 'paid', label: 'پرداخت', icon: 'credit-card', time: '1405/09/11 · 14:21' },
+          { id: 'processing', label: 'آماده‌سازی', icon: 'package', time: '' },
+          { id: 'shipped', label: 'ارسال', icon: 'truck-delivery', time: '' },
+          { id: 'delivered', label: 'تحویل', icon: 'home-check', time: '' },
+        ],
+        history: [
+          { id: 3, title: 'سفارش در حال آماده‌سازی است', note: 'بسته‌بندی در انبار مرکزی آغاز شد.', by: 'مریم صادقی', time: '1405/09/11 · 15:05', icon: 'package', tone: 'info' },
+          { id: 2, title: 'پرداخت با موفقیت انجام شد', note: '', by: 'سیستم', time: '1405/09/11 · 14:21', icon: 'credit-card', tone: 'success' },
+          { id: 1, title: 'سفارش ثبت شد', note: '', by: 'سارا محمدی', time: '1405/09/11 · 14:20', icon: 'shopping-cart', tone: 'muted' },
+        ],
+        notes: [
+          { id: 1, author: 'مریم صادقی', time: 'امروز، 15:10', text: 'مشتری درخواست کرده بسته بدون فاکتور کاغذی ارسال شود؛ هدیه است.' },
+          { id: 2, author: 'علی رضایی', time: 'امروز، 15:32', text: 'کد تخفیف بررسی شد و معتبر است.' },
+        ],
+
+        get current() { return this.statuses.find((s) => s.id === this.status); },
+        get stepIndex() {
+          return { pending: 0, processing: 2, shipped: 3, delivered: 5, cancelled: 0 }[this.status] ?? 0;
+        },
+        get subtotal() { return this.items.reduce((a, it) => a + it.price * it.qty, 0); },
+        get discount() { return Math.round(this.subtotal * 0.05 / 1000) * 1000; },
+        get shipping() { return 85000; },
+        get tax() { return Math.round((this.subtotal - this.discount) * 0.1 / 1000) * 1000; },
+        get total() { return this.subtotal - this.discount + this.shipping + this.tax; },
+
+        openStatus() {
+          this.draft = { status: this.status, note: '', notify: true };
+          this.statusModal = true;
+        },
+        async saveStatus() {
+          this.saving = true;
+          await sleep(700);
+          const s = this.statuses.find((x) => x.id === this.draft.status);
+          this.status = s.id;
+          const now = new Date();
+          const time = Jalali.todayStr() + ' · ' + Arman.pad2(now.getHours()) + ':' + Arman.pad2(now.getMinutes());
+          this.history.unshift({ id: Date.now(), title: 'وضعیت به «' + s.label + '» تغییر کرد', note: this.draft.note.trim(), by: 'علی رضایی', time, icon: s.icon, tone: s.tone });
+          const stepIdx = { processing: 2, shipped: 3, delivered: 4 }[s.id];
+          this.flow.forEach((f, i) => { if (stepIdx != null && i <= stepIdx && !f.time) f.time = time; });
+          this.saving = false;
+          this.statusModal = false;
+          notify('success', 'وضعیت به‌روزرسانی شد', this.draft.notify ? 'وضعیت جدید برای مشتری پیامک شد.' : 'وضعیت سفارش تغییر کرد.');
+        },
+        async cancelOrder() {
+          const ok = await Arman.confirm({ title: 'لغو سفارش', message: 'سفارش PS-10482 لغو و مبلغ آن به کیف پول مشتری برگردانده می‌شود. ادامه می‌دهید؟', confirmText: 'لغو سفارش', cancelText: 'منصرف شدم', icon: 'circle-x' });
+          if (!ok) return;
+          this.draft = { status: 'cancelled', note: 'سفارش توسط مدیر لغو شد.', notify: true };
+          await this.saveStatus();
+        },
+        async addNote() {
+          const text = this.noteText.trim();
+          this.noteError = !text;
+          if (!text) return;
+          this.savingNote = true;
+          await sleep(500);
+          const now = new Date();
+          this.notes.push({ id: Date.now(), author: 'علی رضایی', time: 'امروز، ' + Arman.pad2(now.getHours()) + ':' + Arman.pad2(now.getMinutes()), text });
+          this.noteText = '';
+          this.savingNote = false;
+          notify('success', 'یادداشت ثبت شد', 'یادداشت برای همکاران قابل مشاهده است.');
+        },
+      };
+    }
+  </script>
+</body>
+</html>
