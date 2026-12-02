@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>راهنمای طراحی · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/sort@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body data-page="style-guide">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="styleGuide()">
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">راهنمای طراحی</h1>
+          <p class="page-sub">همه‌ی توکن‌ها و اجزای رابط کاربری آرمان، با نمونه‌ی زنده در هر دو حالت روشن و تاریک.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" @click="$store.theme.toggle()">
+            <i class="ti text-[17px] text-muted" :class="$store.theme.dark ? 'ti-sun' : 'ti-moon'"></i>
+            <span x-text="$store.theme.dark ? 'نمایش حالت روشن' : 'نمایش حالت تاریک'"></span>
+          </button>
+          <a href="README.md" class="btn btn-primary"><i class="ti ti-book text-[17px]"></i>مستندات</a>
+        </div>
+      </section>
+
+      <!-- Mobile TOC -->
+      <nav class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden" aria-label="فهرست بخش‌ها (موبایل)">
+        <template x-for="s in sections" :key="s.id">
+          <a :href="'#' + s.id" class="pill" :aria-pressed="String(current === s.id)" x-text="s.label"></a>
+        </template>
+      </nav>
+
+      <div class="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <!-- TOC with scroll-spy -->
+        <nav class="hidden lg:block" aria-label="فهرست بخش‌ها">
+          <div class="sticky top-24">
+            <p class="mb-3 px-3 text-[11.5px] font-semibold text-subtle">در این صفحه</p>
+            <ul class="space-y-0.5 border-s border-line">
+              <template x-for="s in sections" :key="s.id">
+                <li>
+                  <a :href="'#' + s.id" class="-ms-px block border-s-2 py-1.5 ps-3 text-[13px] transition"
+                     :class="current === s.id ? 'border-primary font-medium text-primary' : 'border-transparent text-muted hover:text-fg'"
+                     :aria-current="current === s.id ? 'location' : null" x-text="s.label"></a>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </nav>
+
+        <div class="min-w-0 space-y-6">
+
+          <!-- ===================== Colors ===================== -->
+          <section id="colors" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered">
+              <div>
+                <h2 class="card-title">توکن‌های رنگ</h2>
+                <p class="card-sub">متغیرهای CSS در <span dir="ltr" class="font-medium">assets/css/app.css</span>؛ مقدار حالت فعلی زنده خوانده می‌شود.</p>
+              </div>
+            </div>
+            <div class="card-body space-y-6">
+              <template x-for="group in colorGroups" :key="group.title">
+                <div>
+                  <p class="section-title mb-3" x-text="group.title"></p>
+                  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                    <template x-for="c in group.items" :key="c.name">
+                      <div class="overflow-hidden rounded-lg border border-line">
+                        <div class="h-16 border-b border-line" :style="{ background: 'var(--' + c.name + ')' }"></div>
+                        <div class="space-y-0.5 p-2.5 text-[12px]">
+                          <p class="font-semibold" dir="ltr" style="text-align:start" x-text="'--' + c.name"></p>
+                          <p class="flex items-center justify-between gap-2 text-muted"><span>روشن</span><span dir="ltr" class="tabular-nums" x-text="c.light"></span></p>
+                          <p class="flex items-center justify-between gap-2 text-muted"><span>تاریک</span><span dir="ltr" class="tabular-nums" x-text="c.dark"></span></p>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+              <div class="grid gap-3 sm:grid-cols-3">
+                <div class="rounded-lg border border-line p-4"><p class="text-[12px] text-muted">شعاع گوشه</p><div class="mt-3 flex items-end gap-3"><span class="size-12 rounded-lg border-2 border-primary"></span><span class="size-12 rounded-xl border-2 border-primary"></span></div><p class="mt-2 text-[11.5px] text-subtle" dir="ltr" style="text-align:start">--r-lg 10px · --r-xl 14px</p></div>
+                <div class="rounded-lg border border-line p-4"><p class="text-[12px] text-muted">سایه‌ی کارت</p><div class="mt-3 h-12 rounded-xl bg-surface shadow-card ring-1 ring-line"></div><p class="mt-2 text-[11.5px] text-subtle" dir="ltr" style="text-align:start">--sh-card</p></div>
+                <div class="rounded-lg border border-line p-4"><p class="text-[12px] text-muted">سایه‌ی پنل شناور</p><div class="mt-3 h-12 rounded-xl bg-elevated shadow-pop ring-1 ring-line"></div><p class="mt-2 text-[11.5px] text-subtle" dir="ltr" style="text-align:start">--sh-pop</p></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Typography ===================== -->
+          <section id="typography" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">تایپوگرافی</h2><p class="card-sub">قلم وزیرمتن با اعداد لاتین و ارقام هم‌عرض برای داده‌ها</p></div></div>
+            <div class="card-body divide-y divide-line">
+              <template x-for="t in typeScale" :key="t.cls">
+                <div class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-6">
+                  <span class="w-40 shrink-0 text-[11.5px] text-subtle" dir="ltr" style="text-align:start" x-text="t.cls"></span>
+                  <p :class="t.cls" x-text="t.sample"></p>
+                </div>
+              </template>
+              <div class="flex flex-col gap-1 py-3 last:pb-0 sm:flex-row sm:items-baseline sm:gap-6">
+                <span class="w-40 shrink-0 text-[11.5px] text-subtle" dir="ltr" style="text-align:start">tabular-nums</span>
+                <p class="text-[15px]">موجودی: <span class="font-semibold tabular-nums">1,284,500</span> تومان · رشد <span dir="ltr" class="font-semibold tabular-nums text-success">+12.5%</span> · سفارش <span dir="ltr" class="font-semibold tabular-nums">#PS-10482</span> · <span dir="ltr" class="tabular-nums">1405/09/11</span></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Buttons ===================== -->
+          <section id="buttons" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">دکمه‌ها</h2><p class="card-sub">گونه‌ها، اندازه‌ها و حالت‌ها</p></div></div>
+            <div class="card-body space-y-6">
+              <div>
+                <p class="section-title mb-3">گونه‌ها</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>اصلی</button>
+                  <button type="button" class="btn btn-secondary">ثانویه</button>
+                  <button type="button" class="btn btn-soft">ملایم</button>
+                  <button type="button" class="btn btn-ghost">بی‌قاب</button>
+                  <button type="button" class="btn btn-danger"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+                  <button type="button" class="btn btn-danger-soft">حذف ملایم</button>
+                  <a href="#buttons" class="link text-[13px]">پیوند متنی</a>
+                </div>
+              </div>
+              <div>
+                <p class="section-title mb-3">اندازه‌ها</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-primary btn-sm">کوچک</button>
+                  <button type="button" class="btn btn-primary">متوسط</button>
+                  <button type="button" class="btn btn-primary btn-lg">بزرگ</button>
+                  <span class="mx-2 h-6 w-px bg-line"></span>
+                  <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="ویرایش"><i class="ti ti-pencil text-[16px]"></i></button>
+                  <button type="button" class="btn btn-secondary btn-icon" aria-label="اشتراک‌گذاری"><i class="ti ti-share text-[17px]"></i></button>
+                  <button type="button" class="btn btn-primary btn-icon btn-lg" aria-label="افزودن"><i class="ti ti-plus text-[20px]"></i></button>
+                  <button type="button" class="icon-btn" aria-label="گزینه‌های بیشتر"><i class="ti ti-dots text-[18px]"></i></button>
+                </div>
+              </div>
+              <div>
+                <p class="section-title mb-3">حالت‌ها</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-primary">پیش‌فرض</button>
+                  <button type="button" class="btn btn-primary opacity-90">هاور</button>
+                  <button type="button" class="btn btn-primary ring-4 ring-primary/20">فوکوس</button>
+                  <button type="button" class="btn btn-primary" disabled>غیرفعال</button>
+                  <button type="button" class="btn btn-secondary" disabled>غیرفعال</button>
+                  <button type="button" class="btn btn-primary" :disabled="loading" @click="fakeLoad()">
+                    <span x-show="loading" class="spinner size-4"></span>
+                    <i x-show="!loading" class="ti ti-device-floppy text-[17px]"></i>
+                    <span x-text="loading ? 'در حال ذخیره…' : 'کلیک برای بارگذاری'"></span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <p class="section-title mb-3">گروه دکمه</p>
+                <div class="inline-flex divide-x divide-x-reverse divide-line overflow-hidden rounded-lg border border-line">
+                  <button type="button" class="h-9 bg-surface px-3.5 text-[13px] font-medium hover:bg-fg/[.04]">روز</button>
+                  <button type="button" class="h-9 bg-surface px-3.5 text-[13px] font-medium hover:bg-fg/[.04]">هفته</button>
+                  <button type="button" class="h-9 bg-surface px-3.5 text-[13px] font-medium hover:bg-fg/[.04]">ماه</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Badges & avatars ===================== -->
+          <section id="badges" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">نشان‌ها و آواتارها</h2><p class="card-sub">برچسب وضعیت، تراشه و آواتار گروهی</p></div></div>
+            <div class="card-body space-y-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge badge-primary">اصلی</span>
+                <span class="badge badge-success badge-dot">تکمیل‌شده</span>
+                <span class="badge badge-warning badge-dot">در انتظار</span>
+                <span class="badge badge-danger badge-dot">لغوشده</span>
+                <span class="badge badge-info">جدید</span>
+                <span class="badge badge-muted">پیش‌نویس</span>
+                <span class="badge badge-outline">قاب‌دار</span>
+                <span class="badge badge-success"><i class="ti ti-trending-up text-[13px]"></i><span dir="ltr" class="tabular-nums">+12.5%</span></span>
+                <span class="chip">کنسول بازی<button type="button" class="chip-remove" aria-label="حذف"><i class="ti ti-x text-[12px]"></i></button></span>
+              </div>
+              <div class="flex flex-wrap items-end gap-4">
+                <span class="avatar avatar-sm">س</span>
+                <span class="avatar bg-success/15 text-success">ن</span>
+                <span class="avatar avatar-lg bg-warning/15 text-warning">م</span>
+                <span class="avatar avatar-xl bg-linear-to-br from-primary to-info text-white">ع</span>
+                <span class="relative">
+                  <span class="avatar avatar-lg bg-info/15 text-info">ر</span>
+                  <span class="absolute bottom-0 end-0 size-3 rounded-full bg-success ring-2 ring-surface" aria-label="آنلاین"></span>
+                </span>
+                <div class="avatar-group">
+                  <span class="avatar">س</span>
+                  <span class="avatar bg-success/15 text-success">ا</span>
+                  <span class="avatar bg-warning/15 text-warning">ن</span>
+                  <span class="avatar bg-info/15 text-info">م</span>
+                  <span class="avatar bg-fg/10 text-[11.5px] text-muted"><span dir="ltr">+5</span></span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Cards ===================== -->
+          <section id="cards" class="scroll-mt-24 space-y-3" data-spy>
+            <h2 class="card-title">کارت‌ها</h2>
+            <div class="grid gap-4 md:grid-cols-3">
+              <article class="card p-5">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="stat-label">درآمد این ماه</p>
+                    <p class="mt-2 flex items-baseline gap-1.5"><span class="stat-value">1,284.5</span><span class="text-[12px] text-subtle">میلیون تومان</span></p>
+                  </div>
+                  <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-wallet text-[21px]"></i></span>
+                </div>
+                <p class="mt-4 flex items-center gap-2 text-[12px]"><span class="badge badge-success"><i class="ti ti-trending-up text-[13px]"></i><span dir="ltr" class="tabular-nums">+12.5%</span></span><span class="text-subtle">نسبت به ماه قبل</span></p>
+              </article>
+              <article class="card">
+                <div class="card-header"><div><h3 class="card-title">کارت با سرتیتر</h3><p class="card-sub">توضیح کوتاه زیر عنوان</p></div><button type="button" class="icon-btn size-8" aria-label="گزینه‌ها"><i class="ti ti-dots text-[18px]"></i></button></div>
+                <div class="card-body text-[13px] leading-7 text-muted">محتوای کارت با فاصله‌ی داخلی استاندارد. از این الگو برای نمودارها و فهرست‌ها استفاده کنید.</div>
+              </article>
+              <article class="card flex flex-col">
+                <div class="card-header-bordered"><h3 class="card-title">کارت با پانویس</h3></div>
+                <div class="card-body flex-1 text-[13px] leading-7 text-muted">پانویس جای مناسبی برای دکمه‌های عملیات است.</div>
+                <div class="card-footer"><button type="button" class="btn btn-ghost btn-sm">انصراف</button><button type="button" class="btn btn-primary btn-sm">ذخیره</button></div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ===================== Alerts ===================== -->
+          <section id="alerts" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">هشدارها</h2><p class="card-sub">پیام‌های درون‌صفحه‌ای با چهار حالت</p></div></div>
+            <div class="card-body grid gap-3 md:grid-cols-2">
+              <div class="alert alert-success" role="status"><i class="ti ti-circle-check text-[20px] text-success"></i><div class="flex-1"><p class="alert-title text-success">پرداخت تأیید شد</p><p class="alert-body">مبلغ سفارش <span dir="ltr" class="tabular-nums">#PS-10482</span> با موفقیت تسویه شد.</p></div></div>
+              <div class="alert alert-warning" role="status"><i class="ti ti-alert-triangle text-[20px] text-warning"></i><div class="flex-1"><p class="alert-title text-warning">موجودی رو به اتمام</p><p class="alert-body">موجودی <span class="tabular-nums">12</span> کالا کمتر از حد هشدار است.</p></div></div>
+              <div class="alert alert-danger" role="alert"><i class="ti ti-alert-circle text-[20px] text-danger"></i><div class="flex-1"><p class="alert-title text-danger">خطا در اتصال درگاه</p><p class="alert-body">درگاه پرداخت دوم پاسخ نمی‌دهد.</p></div></div>
+              <div class="alert alert-info" role="status"><i class="ti ti-info-circle text-[20px] text-info"></i><div class="flex-1"><p class="alert-title text-info">به‌روزرسانی در راه است</p><p class="alert-body">نسخه‌ی <span dir="ltr" class="tabular-nums">2.5</span> جمعه ساعت <span class="tabular-nums">02:00</span> نصب می‌شود.</p></div></div>
+            </div>
+          </section>
+
+          <!-- ===================== Toasts ===================== -->
+          <section id="toasts" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">اعلان‌های شناور</h2><p class="card-sub">با <span dir="ltr" class="font-medium">notify(type, title, msg)</span> از هر جای صفحه</p></div></div>
+            <div class="card-body flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary" @click="notify('success', 'ذخیره شد', 'تغییرات با موفقیت اعمال شد.')"><span class="size-2 rounded-full bg-success"></span>موفقیت</button>
+              <button type="button" class="btn btn-secondary" @click="notify('warning', 'توجه', 'نشست شما تا 5 دقیقه‌ی دیگر منقضی می‌شود.')"><span class="size-2 rounded-full bg-warning"></span>هشدار</button>
+              <button type="button" class="btn btn-secondary" @click="notify('error', 'عملیات ناموفق', 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')"><span class="size-2 rounded-full bg-danger"></span>خطا</button>
+              <button type="button" class="btn btn-secondary" @click="notify('info', 'اطلاعیه', 'گزارش ماهانه برای ایمیل شما ارسال شد.')"><span class="size-2 rounded-full bg-info"></span>اطلاع‌رسانی</button>
+            </div>
+          </section>
+
+          <!-- ===================== Overlays: tooltip, popover, dropdown ===================== -->
+          <section id="popovers" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">راهنمای ابزار، پاپ‌اور و منوی کشویی</h2><p class="card-sub">پنل‌های شناور با <span dir="ltr" class="font-medium">x-anchor</span> که هیچ ظرف اسکرولی آن‌ها را نمی‌بُرد</p></div></div>
+            <div class="card-body flex flex-wrap items-center gap-3">
+              <button type="button" class="btn btn-secondary" data-tip="این یک راهنمای کوتاه است">راهنمای بالا</button>
+              <button type="button" class="btn btn-secondary" data-tip="نمایش در پایین" data-tip-pos="bottom">راهنمای پایین</button>
+
+              <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape.stop="close(true)">
+                <button type="button" x-ref="trigger" class="btn btn-secondary" @click="toggle()" :aria-expanded="String(open)" aria-haspopup="dialog">
+                  <i class="ti ti-info-circle text-[17px] text-muted"></i>پاپ‌اور
+                </button>
+                <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-start.offset.6="$refs.trigger" class="floating w-72 p-4" role="dialog" aria-label="جزئیات ارسال">
+                  <p class="text-[13.5px] font-semibold">ارسال رایگان</p>
+                  <p class="mt-1 text-[12.5px] leading-6 text-muted">سفارش‌های بالای <span class="tabular-nums">5,000,000</span> تومان در تهران رایگان ارسال می‌شوند.</p>
+                  <div class="mt-3 flex justify-end gap-2"><button type="button" class="btn btn-ghost btn-sm" @click="close(true)">بستن</button><a href="settings.html#shipping" class="btn btn-primary btn-sm">تنظیمات ارسال</a></div>
+                </div>
+              </div>
+
+              <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape.stop="close(true)">
+                <button type="button" x-ref="trigger" class="btn btn-secondary" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu">
+                  عملیات<i class="ti ti-chevron-down text-[14px] text-subtle transition" :class="open && 'rotate-180'"></i>
+                </button>
+                <div x-ref="panel" x-show="open" x-cloak x-transition.opacity.duration.100ms x-anchor.fixed.bottom-start.offset.6="$refs.trigger" class="floating w-52" role="menu" @keydown="menuKeys($event)">
+                  <p class="menu-label">محصول انتخاب‌شده</p>
+                  <button type="button" class="menu-item" role="menuitem" @click="close(); notify('info', 'ویرایش', 'فرم ویرایش باز شد.')"><i class="ti ti-edit text-[17px] text-muted"></i>ویرایش</button>
+                  <button type="button" class="menu-item" role="menuitem" @click="close(); notify('success', 'کپی شد', 'یک نسخه‌ی پیش‌نویس ساخته شد.')"><i class="ti ti-copy text-[17px] text-muted"></i>ساخت نسخه‌ی مشابه</button>
+                  <button type="button" class="menu-item" role="menuitem" @click="close()"><i class="ti ti-archive text-[17px] text-muted"></i>بایگانی</button>
+                  <div class="menu-sep"></div>
+                  <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="close(); confirmDelete()"><i class="ti ti-trash text-[17px]"></i>حذف</button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 text-[12.5px] text-muted">میان‌بر جستجو: <span class="flex items-center gap-1" dir="ltr"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></span></div>
+            </div>
+          </section>
+
+          <!-- ===================== Modals & drawer ===================== -->
+          <section id="modals" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">پنجره‌ی گفتگو و کشو</h2><p class="card-sub">قفل فوکوس، بسته شدن با Esc و کلیک بیرون</p></div></div>
+            <div class="card-body flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary" @click="modal = 'default'">پنجره‌ی ساده</button>
+              <button type="button" class="btn btn-danger-soft" @click="confirmDelete()"><i class="ti ti-trash text-[17px]"></i>تأیید حذف</button>
+              <button type="button" class="btn btn-secondary" @click="modal = 'form'">پنجره‌ی فرم</button>
+              <button type="button" class="btn btn-secondary" @click="drawer = true"><i class="ti ti-layout-sidebar-left-expand text-[17px] text-muted"></i>کشوی کناری</button>
+            </div>
+          </section>
+
+          <!-- ===================== Tabs & accordion ===================== -->
+          <section id="tabs" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">زبانه‌ها و آکاردئون</h2><p class="card-sub">پیمایش با کلیدهای جهت‌نما</p></div></div>
+            <div class="card-body grid gap-6 lg:grid-cols-2">
+              <div x-data="{ t: 'general' }">
+                <div class="tabs" role="tablist" aria-label="زبانه‌ی خط‌دار" @keydown="tabKeys($event)">
+                  <template x-for="x in [{id:'general',l:'عمومی'},{id:'price',l:'قیمت و موجودی'},{id:'seo',l:'سئو'}]" :key="x.id">
+                    <button type="button" class="tab" role="tab" :id="'tab-' + x.id" :aria-controls="'panel-' + x.id" :aria-selected="String(t === x.id)" :tabindex="t === x.id ? 0 : -1" @click="t = x.id" x-text="x.l"></button>
+                  </template>
+                </div>
+                <div class="pt-4 text-[13px] leading-7 text-muted" role="tabpanel" :id="'panel-' + t" :aria-labelledby="'tab-' + t">
+                  <p x-show="t === 'general'">نام، توضیحات و دسته‌بندی محصول.</p>
+                  <p x-show="t === 'price'" x-cloak>قیمت فروش، تخفیف و موجودی انبار.</p>
+                  <p x-show="t === 'seo'" x-cloak>عنوان، نامک و توضیح متا برای موتورهای جستجو.</p>
+                </div>
+                <div class="mt-4 segmented" role="tablist" aria-label="زبانه‌ی دکمه‌ای" @keydown="tabKeys($event)" x-data="{ s: 'week' }">
+                  <template x-for="x in [{id:'day',l:'روزانه'},{id:'week',l:'هفتگی'},{id:'month',l:'ماهانه'}]" :key="x.id">
+                    <button type="button" class="segment" role="tab" :aria-selected="String(s === x.id)" :tabindex="s === x.id ? 0 : -1" @click="s = x.id" x-text="x.l"></button>
+                  </template>
+                </div>
+              </div>
+              <div class="divide-y divide-line rounded-lg border border-line" x-data="{ a: 1 }">
+                <template x-for="(q, i) in faq" :key="i">
+                  <div>
+                    <h3>
+                      <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-start text-[13.5px] font-medium" @click="a = a === i ? -1 : i" :aria-expanded="String(a === i)" :aria-controls="'acc-' + i">
+                        <span x-text="q.q"></span><i class="ti ti-chevron-down text-[16px] text-subtle transition" :class="a === i && 'rotate-180'"></i>
+                      </button>
+                    </h3>
+                    <div x-show="a === i" x-collapse :id="'acc-' + i"><p class="px-4 pb-4 text-[13px] leading-7 text-muted" x-text="q.a"></p></div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Navigation ===================== -->
+          <section id="navigation" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">مسیر صفحه، صفحه‌بندی و مراحل</h2><p class="card-sub">اجزای ناوبری</p></div></div>
+            <div class="card-body space-y-6">
+              <nav aria-label="مسیر نمونه">
+                <ol class="flex flex-wrap items-center gap-1.5 text-[13px]">
+                  <li><a href="index.html" class="flex items-center gap-1.5 text-muted hover:text-fg"><i class="ti ti-home text-[16px]"></i>خانه</a></li>
+                  <li class="text-subtle" aria-hidden="true"><i class="ti ti-chevron-left text-[14px]"></i></li>
+                  <li><a href="products.html" class="text-muted hover:text-fg">محصولات</a></li>
+                  <li class="text-subtle" aria-hidden="true"><i class="ti ti-chevron-left text-[14px]"></i></li>
+                  <li aria-current="page" class="font-medium">کنسول نسل نهم</li>
+                </ol>
+              </nav>
+              <div class="overflow-hidden rounded-lg border border-line" x-data="Arman.table({ rows: Array.from({ length: 87 }, (_, i) => ({ id: i })), per: 10 })" x-init="page = 4">
+                <div data-ui="pagination" data-noun="محصول" data-sizes="10,25,50"></div>
+              </div>
+              <ol class="flex items-center gap-2" aria-label="مراحل نمونه">
+                <template x-for="(s, i) in ['اطلاعات فروشگاه', 'پرداخت', 'ارسال', 'بازبینی']" :key="i">
+                  <li class="flex flex-1 items-center gap-2 last:flex-none" :aria-current="i === step ? 'step' : null">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-full text-[12.5px] font-semibold tabular-nums transition"
+                          :class="i < step ? 'bg-primary text-primary-fg' : i === step ? 'bg-primary/10 text-primary ring-2 ring-primary' : 'bg-fg/5 text-muted'">
+                      <i x-show="i < step" class="ti ti-check text-[16px]"></i><span x-show="i >= step" x-text="i + 1"></span>
+                    </span>
+                    <span class="hidden text-[12.5px] font-medium sm:inline" :class="i <= step ? 'text-fg' : 'text-muted'" x-text="s"></span>
+                    <span x-show="i < 3" class="h-px flex-1 bg-line" :class="i < step && 'bg-primary'"></span>
+                  </li>
+                </template>
+              </ol>
+              <div class="flex gap-2"><button type="button" class="btn btn-secondary btn-sm" :disabled="step === 0" @click="step--">مرحله‌ی قبل</button><button type="button" class="btn btn-primary btn-sm" :disabled="step === 4" @click="step++">مرحله‌ی بعد</button></div>
+            </div>
+          </section>
+
+          <!-- ===================== Progress & loading ===================== -->
+          <section id="progress" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">پیشرفت و بارگذاری</h2><p class="card-sub">نوار پیشرفت، چرخنده و اسکلت</p></div></div>
+            <div class="card-body grid gap-6 lg:grid-cols-3">
+              <div class="space-y-4">
+                <template x-for="p in [{ l: 'پردازنده', v: 42, c: 'bg-primary' }, { l: 'فضای دیسک', v: 81, c: 'bg-warning' }, { l: 'آپلود تصویر', v: 100, c: 'bg-success' }]" :key="p.l">
+                  <div>
+                    <div class="mb-1.5 flex justify-between text-[12.5px]"><span class="text-muted" x-text="p.l"></span><span class="font-semibold tabular-nums" dir="ltr" x-text="p.v + '%'"></span></div>
+                    <div class="progress" role="progressbar" :aria-valuenow="p.v" aria-valuemin="0" aria-valuemax="100" :aria-label="p.l"><div class="progress-bar" :class="p.c" :style="{ width: p.v + '%' }"></div></div>
+                  </div>
+                </template>
+              </div>
+              <div class="flex items-center justify-center gap-6 text-primary">
+                <span class="spinner" role="status" aria-label="در حال بارگذاری"></span>
+                <span class="spinner spinner-lg" role="status" aria-label="در حال بارگذاری"></span>
+                <i class="ti ti-loader-2 animate-spin text-[24px] text-muted" aria-hidden="true"></i>
+              </div>
+              <div class="space-y-3" aria-hidden="true">
+                <div class="flex items-center gap-3"><div class="skeleton size-10 rounded-full"></div><div class="flex-1 space-y-2"><div class="skeleton h-3 w-2/3"></div><div class="skeleton h-3 w-1/3"></div></div></div>
+                <div class="skeleton h-20 w-full rounded-lg"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Form controls ===================== -->
+          <section id="forms" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">کنترل‌های فرم</h2><p class="card-sub">همه‌ی ورودی‌ها، انتخابگرها و حالت‌های اعتبارسنجی</p></div></div>
+            <div class="card-body space-y-8">
+              <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div>
+                  <label class="label" for="sg-text">متن</label>
+                  <input id="sg-text" class="input" placeholder="مثلاً فروشگاه مرکزی" x-model="f.text">
+                </div>
+                <div>
+                  <label class="label" for="sg-email">ایمیل</label>
+                  <input id="sg-email" type="email" dir="ltr" class="input field-ltr" placeholder="name@example.com" x-model="f.email">
+                </div>
+                <div>
+                  <label class="label" for="sg-pass">رمز عبور</label>
+                  <div class="relative" x-data="{ show: false }">
+                    <input id="sg-pass" :type="show ? 'text' : 'password'" dir="ltr" class="input field-ltr pe-10" value="Arman1405!">
+                    <button type="button" class="absolute inset-y-0 right-0 grid w-10 place-items-center text-subtle hover:text-fg" @click="show = !show" :aria-label="show ? 'پنهان کردن رمز' : 'نمایش رمز'" :aria-pressed="String(show)"><i class="ti text-[17px]" :class="show ? 'ti-eye-off' : 'ti-eye'"></i></button>
+                  </div>
+                </div>
+                <div>
+                  <label class="label" for="sg-num">عدد</label>
+                  <input id="sg-num" type="number" dir="ltr" class="input field-ltr" value="25" min="0">
+                </div>
+                <div>
+                  <label class="label" for="sg-time">ساعت</label>
+                  <input id="sg-time" type="time" dir="ltr" class="input field-ltr" value="14:30">
+                </div>
+                <div>
+                  <label class="label" for="sg-select">انتخابگر ساده</label>
+                  <select id="sg-select" class="input select"><option>کنسول بازی</option><option>لوازم جانبی</option><option>بازی‌ها</option><option>گیفت کارت</option></select>
+                </div>
+                <div>
+                  <label class="label" for="sg-combo">انتخابگر قابل جستجو</label>
+                  <div x-data="combobox({ options: cities, placeholder: 'شهر را انتخاب کنید' })" x-model="f.city" data-ui="combobox" data-id="sg-combo"></div>
+                  <p class="help">مقدار انتخاب‌شده: <span class="font-medium text-fg" x-text="f.city || 'هیچ'"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="sg-multi">چندانتخابی</label>
+                  <div x-data="multiselect({ options: categories, placeholder: 'دسته‌ها را انتخاب کنید' })" x-model="f.cats" data-ui="multiselect" data-id="sg-multi"></div>
+                </div>
+                <div>
+                  <label class="label" for="sg-tags">برچسب‌ها</label>
+                  <div x-data="tagInput()" x-model="f.tags" data-ui="taginput" data-id="sg-tags"></div>
+                  <p class="help">با Enter یا کاما برچسب اضافه کنید.</p>
+                </div>
+                <div>
+                  <label class="label" for="sg-date">تاریخ شمسی</label>
+                  <div x-data="datePicker()" x-model="f.date" data-ui="datepicker" data-id="sg-date"></div>
+                </div>
+                <div>
+                  <label class="label" for="sg-range-date">بازه‌ی تاریخ</label>
+                  <div x-data="datePicker({ range: true })" x-model="f.range" data-ui="datepicker" data-id="sg-range-date"></div>
+                </div>
+                <div>
+                  <label class="label" for="sg-money">قیمت</label>
+                  <div x-data="money()" x-model="f.price" data-ui="money" data-id="sg-money"></div>
+                  <p class="help">عدد ذخیره‌شده: <span dir="ltr" class="tabular-nums" x-text="f.price"></span></p>
+                </div>
+                <div>
+                  <label class="label" for="sg-prefix">ورودی با پیشوند و آیکون</label>
+                  <div class="flex" dir="ltr">
+                    <span class="inline-flex items-center rounded-s-lg border border-e-0 border-line bg-canvas px-3 text-[12.5px] text-muted">https://</span>
+                    <div class="relative flex-1">
+                      <input id="sg-prefix" class="input rounded-s-none field-ltr pe-9" value="arman-shop.ir">
+                      <i class="ti ti-world pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label class="label" for="sg-search">جستجو با آیکون</label>
+                  <div class="relative">
+                    <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+                    <input id="sg-search" type="search" class="input ps-9" placeholder="جستجوی محصول">
+                  </div>
+                </div>
+                <div class="md:col-span-2 xl:col-span-1">
+                  <label class="label" for="sg-area">متن چندخطی</label>
+                  <textarea id="sg-area" class="textarea" rows="3" maxlength="160" x-model="f.bio" placeholder="توضیح کوتاه درباره‌ی فروشگاه"></textarea>
+                  <p class="help flex justify-between"><span>حداکثر <span class="tabular-nums">160</span> نویسه</span><span class="tabular-nums" :class="f.bio.length > 140 && 'text-warning'" dir="ltr" x-text="f.bio.length + ' / 160'"></span></p>
+                </div>
+              </div>
+
+              <div class="grid gap-5 md:grid-cols-3">
+                <div>
+                  <p class="label">اندازه‌ها</p>
+                  <div class="space-y-2">
+                    <input class="input input-sm" placeholder="کوچک" aria-label="ورودی کوچک">
+                    <input class="input" placeholder="متوسط" aria-label="ورودی متوسط">
+                    <input class="input input-lg" placeholder="بزرگ" aria-label="ورودی بزرگ">
+                  </div>
+                </div>
+                <div>
+                  <p class="label">غیرفعال و فقط‌خواندنی</p>
+                  <div class="space-y-2">
+                    <input class="input" value="غیرفعال" disabled aria-label="ورودی غیرفعال">
+                    <input class="input field-ltr" value="SKU-PS5-SLIM" readonly dir="ltr" aria-label="ورودی فقط‌خواندنی">
+                  </div>
+                </div>
+                <div>
+                  <p class="label">اعتبارسنجی</p>
+                  <div class="space-y-3">
+                    <div>
+                      <input class="input is-invalid" value="ali@" dir="ltr" aria-invalid="true" aria-describedby="sg-err" aria-label="ایمیل نامعتبر" style="text-align:left">
+                      <p id="sg-err" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i>ایمیل واردشده معتبر نیست.</p>
+                    </div>
+                    <div>
+                      <input class="input is-valid" value="arman-shop" dir="ltr" aria-describedby="sg-ok" aria-label="نامک معتبر" style="text-align:left">
+                      <p id="sg-ok" class="help-success"><i class="ti ti-circle-check text-[14px]"></i>این نامک آزاد است.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+                <fieldset>
+                  <legend class="label">چک‌باکس</legend>
+                  <div class="space-y-2.5 text-[13px]">
+                    <label class="flex items-center gap-2.5"><input type="checkbox" class="check" checked>انتخاب‌شده</label>
+                    <label class="flex items-center gap-2.5"><input type="checkbox" class="check">انتخاب‌نشده</label>
+                    <label class="flex items-center gap-2.5"><input type="checkbox" class="check" x-init="$el.indeterminate = true">نیمه‌انتخاب</label>
+                    <label class="flex items-center gap-2.5 text-subtle"><input type="checkbox" class="check" disabled>غیرفعال</label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend class="label">دکمه‌ی رادیویی</legend>
+                  <div class="space-y-2.5 text-[13px]">
+                    <template x-for="o in ['پست پیشتاز', 'پیک موتوری', 'تحویل حضوری']" :key="o">
+                      <label class="flex items-center gap-2.5"><input type="radio" name="sg-ship" class="radio" :value="o" x-model="f.ship"><span x-text="o"></span></label>
+                    </template>
+                  </div>
+                </fieldset>
+                <div>
+                  <p class="label">سوییچ</p>
+                  <div class="space-y-3 text-[13px]">
+                    <label class="flex items-center justify-between gap-3"><span>ارسال پیامک</span>
+                      <button type="button" role="switch" class="switch" :class="f.sms && 'is-on'" :aria-checked="String(f.sms)" @click="f.sms = !f.sms" aria-label="ارسال پیامک"><span class="switch-knob"></span></button></label>
+                    <label class="flex items-center justify-between gap-3"><span>کوچک</span>
+                      <button type="button" role="switch" class="switch switch-sm" :class="f.mini && 'is-on'" :aria-checked="String(f.mini)" @click="f.mini = !f.mini" aria-label="سوییچ کوچک"><span class="switch-knob"></span></button></label>
+                    <label class="flex items-center justify-between gap-3 text-subtle"><span>غیرفعال</span>
+                      <button type="button" role="switch" class="switch is-on" aria-checked="true" disabled aria-label="سوییچ غیرفعال"><span class="switch-knob"></span></button></label>
+                  </div>
+                </div>
+                <div>
+                  <p class="label" id="sg-seg-l">کنترل تکه‌ای</p>
+                  <div class="segmented" role="radiogroup" aria-labelledby="sg-seg-l" @keydown="tabKeys($event)">
+                    <template x-for="o in [{ id: 'grid', i: 'layout-grid', l: 'شبکه' }, { id: 'list', i: 'list', l: 'فهرست' }]" :key="o.id">
+                      <button type="button" class="segment" role="radio" :aria-checked="String(f.view === o.id)" :tabindex="f.view === o.id ? 0 : -1" @click="f.view = o.id"><i class="ti text-[16px]" :class="'ti-' + o.i"></i><span x-text="o.l"></span></button>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid gap-6 md:grid-cols-2">
+                <div>
+                  <label class="label" for="sg-range">اسلایدر تکی: تخفیف <span dir="ltr" class="tabular-nums text-primary" x-text="f.discount + '%'"></span></label>
+                  <input id="sg-range" type="range" class="range" min="0" max="80" x-model.number="f.discount" :style="{ '--pct': (f.discount / 80 * 100) + '%' }">
+                </div>
+                <div>
+                  <p class="label">اسلایدر دوطرفه: بازه‌ی قیمت</p>
+                  <div x-data="dualRange({ min: 0, max: 60000000, step: 500000 })" x-model="f.priceRange" data-ui="dualrange"></div>
+                  <p class="help flex justify-between"><span><span class="tabular-nums" x-text="fmt(f.priceRange[0])"></span> تومان</span><span><span class="tabular-nums" x-text="fmt(f.priceRange[1])"></span> تومان</span></p>
+                </div>
+              </div>
+
+              <div class="grid gap-6 md:grid-cols-2">
+                <div>
+                  <p class="label">بارگذاری فایل</p>
+                  <label class="dropzone cursor-pointer" :class="over && 'is-over'" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="over = false; pickFiles($event.dataTransfer.files)">
+                    <span class="grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><i class="ti ti-cloud-upload text-[22px]"></i></span>
+                    <span class="mt-3 text-[13px] font-medium">فایل را اینجا رها کنید یا <span class="text-primary">انتخاب کنید</span></span>
+                    <span class="mt-1 text-[11.5px] text-subtle"><span dir="ltr">PNG, JPG, PDF</span> تا <span class="tabular-nums">5</span> مگابایت</span>
+                    <input type="file" class="sr-only" multiple @change="pickFiles($event.target.files)">
+                  </label>
+                  <ul class="mt-2 space-y-1.5 text-[12.5px]">
+                    <template x-for="file in files" :key="file.name"><li class="flex items-center gap-2 rounded-md bg-fg/[.04] px-2.5 py-1.5"><i class="ti ti-file text-muted"></i><span class="flex-1 truncate" dir="ltr" style="text-align:start" x-text="file.name"></span><span class="tabular-nums text-subtle" dir="ltr" x-text="Math.ceil(file.size / 1024) + ' KB'"></span></li></template>
+                  </ul>
+                </div>
+                <div>
+                  <p class="label">کد یک‌بارمصرف</p>
+                  <div x-data="otpInput({ length: 6 })" x-model="f.otp" data-ui="otp" @otp-complete="notify('success', 'کد کامل شد', 'کد واردشده: ' + $event.detail)"></div>
+                  <p class="help text-center">می‌توانید کد را یکجا جای‌گذاری کنید.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Data display ===================== -->
+          <section id="data" class="card scroll-mt-24" data-spy>
+            <div class="card-header-bordered"><div><h2 class="card-title">نمایش داده</h2><p class="card-sub">فهرست مشخصات، خط زمانی، درخت و فهرست مرتب‌شدنی</p></div></div>
+            <div class="card-body grid gap-8 lg:grid-cols-2">
+              <dl class="dl">
+                <div><dt>شماره‌ی سفارش</dt><dd><span dir="ltr" class="tabular-nums">#PS-10482</span></dd></div>
+                <div><dt>تاریخ ثبت</dt><dd><span dir="ltr" class="tabular-nums">1405/09/11</span></dd></div>
+                <div><dt>روش ارسال</dt><dd>پست پیشتاز</dd></div>
+                <div><dt>مبلغ کل</dt><dd><span class="tabular-nums">18,450,000</span> تومان</dd></div>
+                <div><dt>کد رهگیری</dt><dd class="flex items-center justify-end gap-1.5"><span dir="ltr" class="tabular-nums">2814 0093 7731</span><button type="button" class="icon-btn size-7" @click="$copy('281400937731', 'کد رهگیری کپی شد.')" aria-label="کپی کد رهگیری"><i class="ti ti-copy text-[15px]"></i></button></dd></div>
+              </dl>
+              <ol>
+                <template x-for="(e, i) in timeline" :key="i">
+                  <li class="flex gap-3.5">
+                    <div class="flex flex-col items-center"><span class="mt-1.5 size-2.5 shrink-0 rounded-full ring-4" :class="TONES[e.tone].dot"></span><span x-show="i < timeline.length - 1" class="my-1 w-px flex-1 bg-line"></span></div>
+                    <div class="min-w-0 flex-1 pb-5" :class="i === timeline.length - 1 && 'pb-0'"><p class="text-[13px] leading-6" x-text="e.text"></p><p class="mt-0.5 text-[11.5px] text-subtle" x-text="e.time"></p></div>
+                  </li>
+                </template>
+              </ol>
+              <div>
+                <p class="section-title mb-2">درخت</p>
+                <ul class="space-y-0.5 text-[13px]" role="tree" aria-label="دسته‌بندی‌ها">
+                  <template x-for="node in tree" :key="node.label">
+                    <li role="treeitem" :aria-expanded="String(node.open)">
+                      <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-fg/5" @click="node.open = !node.open">
+                        <i class="ti ti-chevron-left text-[14px] text-subtle transition" :class="node.open && '-rotate-90'"></i><i class="ti ti-folder text-[17px] text-warning"></i><span x-text="node.label"></span><span class="ms-auto text-[11.5px] tabular-nums text-subtle" x-text="node.children.length"></span>
+                      </button>
+                      <ul x-show="node.open" x-collapse class="ms-5 border-s border-line ps-3" role="group">
+                        <template x-for="c in node.children" :key="c"><li role="treeitem" class="flex items-center gap-2 px-2 py-1.5 text-muted"><i class="ti ti-file text-[15px]"></i><span x-text="c"></span></li></template>
+                      </ul>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+              <div>
+                <p class="section-title mb-2">فهرست مرتب‌شدنی (کشیدن و رها کردن)</p>
+                <ul class="space-y-1.5" x-sort="(item, pos) => moveItem(item, pos)">
+                  <template x-for="it in sortList" :key="it">
+                    <li x-sort:item="it" class="flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2 text-[13px]">
+                      <i x-sort:handle class="ti ti-grip-vertical cursor-grab text-subtle" aria-label="جابه‌جایی"></i><span x-text="it"></span>
+                    </li>
+                  </template>
+                </ul>
+                <p class="help">ترتیب فعلی: <span x-text="sortList.join('، ')"></span></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== Empty state ===================== -->
+          <section id="empty" class="card scroll-mt-24" data-spy>
+            <div class="empty">
+              <span class="empty-icon"><i class="ti ti-package-off"></i></span>
+              <h2 class="empty-title">هنوز محصولی اضافه نکرده‌اید</h2>
+              <p class="empty-text">اولین محصول فروشگاه را بسازید تا در فهرست و ویترین نمایش داده شود.</p>
+              <div class="mt-5 flex gap-2"><a href="product-edit.html" class="btn btn-primary"><i class="ti ti-plus text-[17px]"></i>افزودن محصول</a><a href="empty-states.html" class="btn btn-secondary">حالت‌های دیگر</a></div>
+            </div>
+          </section>
+
+          <!-- ===================== Table ===================== -->
+          <section id="table" class="card scroll-mt-24" data-spy x-data="Arman.compose(Arman.table({ rows: products, per: 5, searchKeys: ['name', 'sku'] }), {})">
+            <div class="card-header">
+              <div><h2 class="card-title">جدول</h2><p class="card-sub">مرتب‌سازی، انتخاب و صفحه‌بندی با <span dir="ltr" class="font-medium">Arman.table</span></p></div>
+              <div class="relative w-full sm:w-56"><i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i><input type="search" class="input h-9 ps-9" placeholder="جستجوی نام یا کد کالا" x-model.debounce.150ms="q" aria-label="جستجو در جدول"></div>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+              <table class="table min-w-[560px]">
+                <thead><tr>
+                  <th class="w-10"><input type="checkbox" class="check" :checked="allSelected" x-effect="$el.indeterminate = someSelected" @change="toggleAll()" aria-label="انتخاب همه"></th>
+                  <th :aria-sort="ariaSort('name')"><button type="button" class="th-sort" @click="sort('name')">محصول<i class="ti text-[14px]" :class="sortIcon('name')"></i></button></th>
+                  <th>کد کالا</th>
+                  <th :aria-sort="ariaSort('price')"><button type="button" class="th-sort" @click="sort('price')">قیمت<i class="ti text-[14px]" :class="sortIcon('price')"></i></button></th>
+                  <th :aria-sort="ariaSort('stock')"><button type="button" class="th-sort" @click="sort('stock')">موجودی<i class="ti text-[14px]" :class="sortIcon('stock')"></i></button></th>
+                </tr></thead>
+                <tbody class="whitespace-nowrap">
+                  <template x-for="r in paged" :key="r.id">
+                    <tr :class="isSelected(r) && 'bg-primary/[.04]'">
+                      <td><input type="checkbox" class="check" :checked="isSelected(r)" @change="toggleRow(r)" :aria-label="'انتخاب ' + r.name"></td>
+                      <td class="font-medium" x-text="r.name"></td>
+                      <td><span dir="ltr" class="tabular-nums text-muted" x-text="r.sku"></span></td>
+                      <td><span class="tabular-nums" x-text="fmt(r.price)"></span> <span class="text-[11.5px] text-subtle">تومان</span></td>
+                      <td><span class="badge" :class="r.stock === 0 ? 'badge-danger' : r.stock < 10 ? 'badge-warning' : 'badge-success'"><span class="tabular-nums" x-text="r.stock"></span> عدد</span></td>
+                    </tr>
+                  </template>
+                  <tr x-show="!total" x-cloak><td colspan="5"><div class="empty py-8"><i class="ti ti-file-search text-[28px] text-subtle"></i><p class="mt-2 text-[13px] font-medium">موردی پیدا نشد</p></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="border-t border-line" data-ui="pagination" data-noun="محصول"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ===================== Modal: default ===================== -->
+      <div x-show="modal === 'default'" x-cloak class="overlay" @keydown.escape="modal = null">
+        <div x-show="modal === 'default'" x-transition.opacity class="overlay-backdrop" @click="modal = null"></div>
+        <div x-show="modal === 'default'" x-trap.noscroll.inert="modal === 'default'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal" role="dialog" aria-modal="true" aria-labelledby="sg-m1">
+          <div class="modal-header">
+            <div><h2 id="sg-m1" class="modal-title">درباره‌ی این نسخه</h2><p class="mt-0.5 text-[12.5px] text-muted">تغییرات نسخه‌ی <span dir="ltr" class="tabular-nums">1.0.0</span></p></div>
+            <button type="button" class="icon-btn size-8" @click="modal = null" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+          </div>
+          <div class="modal-body space-y-2 text-[13px] leading-7 text-muted">
+            <p>پنجره‌ی گفتگو فوکوس را در خود نگه می‌دارد و با کلید Esc یا کلیک روی پس‌زمینه بسته می‌شود.</p>
+            <p>در موبایل از پایین صفحه باز می‌شود تا با یک دست راحت‌تر کار کنید.</p>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-primary" @click="modal = null">متوجه شدم</button></div>
+        </div>
+      </div>
+
+      <!-- ===================== Modal: form ===================== -->
+      <div x-show="modal === 'form'" x-cloak class="overlay" @keydown.escape="modal = null">
+        <div x-show="modal === 'form'" x-transition.opacity class="overlay-backdrop" @click="modal = null"></div>
+        <div x-show="modal === 'form'" x-trap.noscroll.inert="modal === 'form'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal" role="dialog" aria-modal="true" aria-labelledby="sg-m2">
+          <form class="contents" @submit.prevent="submitCoupon()" novalidate>
+            <div class="modal-header">
+              <div class="flex gap-3"><span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-discount text-[21px]"></i></span>
+                <div><h2 id="sg-m2" class="modal-title">ساخت کد تخفیف</h2><p class="mt-0.5 text-[12.5px] text-muted">کد برای همه‌ی محصولات فعال می‌شود.</p></div></div>
+              <button type="button" class="icon-btn size-8" @click="modal = null" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+            </div>
+            <div class="modal-body grid gap-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="label label-required" for="cp-code">کد تخفیف</label>
+                <input id="cp-code" dir="ltr" class="input field-ltr uppercase" x-model="coupon.code" :class="couponErr && 'is-invalid'" placeholder="YALDA1405" :aria-invalid="String(!!couponErr)" aria-describedby="cp-err">
+                <p id="cp-err" x-show="couponErr" class="help-error"><i class="ti ti-alert-circle text-[14px]"></i><span x-text="couponErr"></span></p>
+              </div>
+              <div><label class="label" for="cp-pct">درصد تخفیف</label><input id="cp-pct" type="number" dir="ltr" class="input field-ltr" min="1" max="90" x-model.number="coupon.pct"></div>
+              <div><label class="label" for="cp-date">تاریخ پایان</label><div x-data="datePicker()" x-model="coupon.end" data-ui="datepicker" data-id="cp-date"></div></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" @click="modal = null">انصراف</button><button type="submit" class="btn btn-primary" :disabled="loading"><span x-show="loading" class="spinner size-4"></span>ساخت کد</button></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ===================== Drawer ===================== -->
+      <div x-show="drawer" x-cloak class="drawer-wrap" @keydown.escape="drawer = false">
+        <div x-show="drawer" x-transition.opacity class="overlay-backdrop" @click="drawer = false"></div>
+        <aside x-show="drawer" x-trap.noscroll.inert="drawer"
+               x-transition:enter="transition ease-out duration-250" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+               x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full"
+               class="drawer" role="dialog" aria-modal="true" aria-labelledby="sg-dr">
+          <div class="modal-header"><div><h2 id="sg-dr" class="modal-title">فیلترهای پیشرفته</h2><p class="mt-0.5 text-[12.5px] text-muted">کشو از لبه‌ی انتهایی صفحه باز می‌شود.</p></div><button type="button" class="icon-btn size-8" @click="drawer = false" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button></div>
+          <div class="modal-body space-y-4">
+            <div><label class="label" for="dr-cat">دسته‌بندی</label><select id="dr-cat" class="input select"><option>همه</option><option>کنسول بازی</option><option>لوازم جانبی</option></select></div>
+            <div><label class="label" for="dr-date">تاریخ ثبت</label><div x-data="datePicker({ range: true })" data-ui="datepicker" data-id="dr-date"></div></div>
+            <label class="flex items-center gap-2.5 text-[13px]"><input type="checkbox" class="check" checked>فقط کالاهای موجود</label>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" @click="drawer = false">انصراف</button><button type="button" class="btn btn-primary" @click="drawer = false; notify('success', 'فیلتر اعمال شد', 'نتایج به‌روزرسانی شد.')">اعمال فیلتر</button></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /* Token values for the swatch labels (must mirror assets/css/app.css). */
+    const TOKENS = {
+      'پس‌زمینه و سطح': [['canvas', '#f6f7f9', '#0a0b0e'], ['surface', '#ffffff', '#111318'], ['elevated', '#ffffff', '#171a20'], ['line', '#e6e8ec', '#23262e'], ['line-strong', '#d3d7de', '#323640']],
+      'متن': [['fg', '#0f1219', '#ecedf0'], ['muted', '#5d6472', '#9aa0ab'], ['subtle', '#666d7a', '#868c98'], ['primary-fg', '#ffffff', '#0a0b0e']],
+      'رنگ‌های معنایی': [['primary', '#4f5bd5', '#7c86ff'], ['success', '#0b7638', '#34c77b'], ['warning', '#985a00', '#f2b544'], ['danger', '#c42828', '#f26b6b'], ['info', '#05679f', '#4cb8f5']],
+      'رنگ‌های نمودار': [['chart-1', '#4f5bd5', '#7c86ff'], ['chart-2', '#14b8a6', '#2dd4bf'], ['chart-3', '#f59e0b', '#fbbf24'], ['chart-4', '#ec4899', '#f472b6'], ['chart-5', '#94a3b8', '#64748b']],
+    };
+
+    function styleGuide() {
+      return {
+        sections: [
+          { id: 'colors', label: 'رنگ‌ها' }, { id: 'typography', label: 'تایپوگرافی' }, { id: 'buttons', label: 'دکمه‌ها' },
+          { id: 'badges', label: 'نشان و آواتار' }, { id: 'cards', label: 'کارت‌ها' }, { id: 'alerts', label: 'هشدارها' },
+          { id: 'toasts', label: 'اعلان شناور' }, { id: 'popovers', label: 'پاپ‌اور و منو' }, { id: 'modals', label: 'پنجره و کشو' },
+          { id: 'tabs', label: 'زبانه و آکاردئون' }, { id: 'navigation', label: 'ناوبری' }, { id: 'progress', label: 'پیشرفت و بارگذاری' },
+          { id: 'forms', label: 'کنترل‌های فرم' }, { id: 'data', label: 'نمایش داده' }, { id: 'empty', label: 'حالت خالی' }, { id: 'table', label: 'جدول' },
+        ],
+        current: 'colors',
+        colorGroups: Object.entries(TOKENS).map(([title, list]) => ({ title, items: list.map(([name, light, dark]) => ({ name, light, dark })) })),
+        typeScale: [
+          { cls: 'text-[28px] font-bold', sample: 'عنوان نمایشی صفحه' },
+          { cls: 'text-[22px] font-bold', sample: 'عنوان صفحه (h1)' },
+          { cls: 'text-[15px] font-semibold', sample: 'عنوان کارت' },
+          { cls: 'text-[13.5px] font-medium', sample: 'متن رابط و برچسب‌ها' },
+          { cls: 'text-[13px] text-muted', sample: 'متن توضیحی برای جزئیات و راهنما' },
+          { cls: 'text-[11.5px] text-subtle', sample: 'متن کمکی و زمان: 5 دقیقه پیش' },
+        ],
+        loading: false, modal: null, drawer: false, step: 1, over: false, files: [],
+        cities: ['تهران', 'اصفهان', 'شیراز', 'مشهد', 'تبریز', 'کرج', 'رشت', 'قم', 'اهواز', 'کرمان', 'یزد', 'همدان'].map((c) => ({ value: c, label: c })),
+        categories: [{ value: 'console', label: 'کنسول بازی' }, { value: 'acc', label: 'لوازم جانبی' }, { value: 'games', label: 'بازی‌ها' }, { value: 'gift', label: 'گیفت کارت' }],
+        f: { text: '', email: '', city: 'شیراز', cats: ['console'], tags: ['پرفروش', 'ارسال فوری'], date: '1405/09/11', range: { start: '1405/09/05', end: '1405/09/11' }, price: 4850000, bio: '', ship: 'پست پیشتاز', sms: true, mini: false, view: 'grid', discount: 15, priceRange: [5000000, 35000000], otp: '' },
+        coupon: { code: '', pct: 10, end: '' }, couponErr: '',
+        faq: [
+          { q: 'ارسال سفارش چقدر زمان می‌برد؟', a: 'سفارش‌های تهران در یک روز کاری و سایر شهرها بین دو تا چهار روز کاری تحویل می‌شوند.' },
+          { q: 'آیا امکان مرجوع کردن کالا وجود دارد؟', a: 'تا هفت روز پس از تحویل، در صورت سالم بودن بسته‌بندی، کالا را می‌توانید مرجوع کنید.' },
+          { q: 'گیفت کارت‌ها چطور تحویل داده می‌شوند؟', a: 'کد گیفت کارت بلافاصله پس از پرداخت پیامک و ایمیل می‌شود.' },
+        ],
+        timeline: [
+          { tone: 'success', text: 'سفارش تحویل مشتری شد', time: '1405/09/11، 14:20' },
+          { tone: 'info', text: 'بسته به پست تحویل داده شد', time: '1405/09/10، 09:15' },
+          { tone: 'primary', text: 'پرداخت تأیید شد', time: '1405/09/09، 21:02' },
+        ],
+        tree: [
+          { label: 'کنسول بازی', open: true, children: ['کنسول خانگی', 'کنسول دستی'] },
+          { label: 'لوازم جانبی', open: false, children: ['دسته‌ی بازی', 'هدست', 'شارژر'] },
+          { label: 'گیفت کارت', open: false, children: ['کارت هدیه‌ی فروشگاه'] },
+        ],
+        sortList: ['کنسول بازی', 'لوازم جانبی', 'بازی‌ها', 'گیفت کارت'],
+        products: [
+          { id: 1, name: 'کنسول نسل نهم دیجیتال', sku: 'CN9-DIG-WHT', price: 38500000, stock: 14 },
+          { id: 2, name: 'دسته‌ی بازی بی‌سیم سفید', sku: 'GP-WL-WHT', price: 4850000, stock: 3 },
+          { id: 3, name: 'هدست بی‌سیم مدل H7', sku: 'HS-H7-BLK', price: 6200000, stock: 22 },
+          { id: 4, name: 'گیفت کارت 50 دلاری', sku: 'GC-50-USD', price: 3950000, stock: 120 },
+          { id: 5, name: 'بازی ماجراجویی کوهستان', sku: 'GM-ADV-MTN', price: 2650000, stock: 0 },
+          { id: 6, name: 'پایه‌ی شارژ دوتایی', sku: 'CH-DUO-02', price: 1450000, stock: 41 },
+          { id: 7, name: 'کنسول دستی پرتابل', sku: 'CN-PRT-OLED', price: 21900000, stock: 7 },
+        ],
+
+        init() {
+          const els = [...document.querySelectorAll('[data-spy]')];
+          const io = new IntersectionObserver((entries) => {
+            const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+            if (visible[0]) this.current = visible[0].target.id;
+          }, { rootMargin: '-80px 0px -65% 0px' });
+          els.forEach((el) => io.observe(el));
+        },
+        async fakeLoad() { this.loading = true; await sleep(1200); this.loading = false; notify('success', 'ذخیره شد', 'عملیات با موفقیت انجام شد.'); },
+        async confirmDelete() {
+          const ok = await Arman.confirm({ title: 'حذف محصول', message: '«دسته‌ی بازی بی‌سیم سفید» برای همیشه حذف می‌شود. این کار برگشت‌پذیر نیست.', confirmText: 'حذف محصول', icon: 'trash' });
+          notify(ok ? 'success' : 'info', ok ? 'محصول حذف شد' : 'حذف لغو شد', ok ? 'محصول از فهرست حذف شد.' : 'هیچ تغییری اعمال نشد.');
+        },
+        async submitCoupon() {
+          this.couponErr = !this.coupon.code.trim() ? 'کد تخفیف را وارد کنید.' : !/^[A-Za-z0-9-]{4,}$/.test(this.coupon.code) ? 'کد باید حداقل 4 نویسه‌ی لاتین یا عدد باشد.' : '';
+          if (this.couponErr) return;
+          this.loading = true; await sleep(800); this.loading = false; this.modal = null;
+          notify('success', 'کد تخفیف ساخته شد', 'کد ' + this.coupon.code.toUpperCase() + ' فعال شد.');
+        },
+        pickFiles(list) { this.files = [...this.files, ...Array.from(list || [])].slice(-5); },
+        moveItem(item, pos) {
+          const arr = this.sortList.filter((x) => x !== item);
+          arr.splice(pos, 0, item);
+          this.sortList = arr;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

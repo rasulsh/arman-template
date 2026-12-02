@@ -410,7 +410,7 @@ const UI_TEMPLATES = {
           <button type="button" class="chip-remove" @click.stop="remove(i)" :aria-label="'حذف برچسب ' + t"><i class="ti ti-x text-[12px]"></i></button>
         </span>
       </template>
-      <input x-ref="inp" x-model="draft" ${d.id ? `id="${d.id}"` : ''} type="text" class="h-7 min-w-28 flex-1 bg-transparent text-[13px] outline-none placeholder:text-subtle" :placeholder="value.length ? '' : placeholder"
+      <input x-ref="inp" x-model="draft" ${d.id ? `id="${d.id}"` : ''} type="text" class="h-7 min-w-16 flex-1 bg-transparent text-[13px] outline-none placeholder:text-subtle" :placeholder="value.length ? '' : placeholder"
              @keydown.enter.prevent="add()" @keydown="($event.key === ',' || $event.key === '،') && ($event.preventDefault(), add())" @keydown.backspace="!draft && value.length && remove(value.length - 1)" @blur="add()" @paste="onPaste($event)">
     </div>`,
 
@@ -456,7 +456,7 @@ const UI_TEMPLATES = {
 
   /* Dual-handle range. x-data="dualRange({ min, max, step, value: [a, b] })" x-model="arr" */
   dualrange: () => `
-    <div class="dual-range" dir="ltr">
+    <div class="dual-range">
       <div class="dual-range-track"><div class="dual-range-fill" :style="fillStyle"></div></div>
       <input type="range" :min="min" :max="max" :step="step" :value="value[0]" @input="setLow($event.target.value)" aria-label="حداقل" :aria-valuetext="fmt(value[0])">
       <input type="range" :min="min" :max="max" :step="step" :value="value[1]" @input="setHigh($event.target.value)" aria-label="حداکثر" :aria-valuetext="fmt(value[1])">
@@ -807,7 +807,7 @@ document.addEventListener('alpine:init', () => {
     get fillStyle() {
       const a = ((this.value[0] - this.min) / (this.max - this.min)) * 100;
       const b = ((this.value[1] - this.min) / (this.max - this.min)) * 100;
-      return { left: a + '%', right: (100 - b) + '%' };
+      return { insetInlineStart: a + '%', insetInlineEnd: (100 - b) + '%' };
     },
     setLow(v) { v = Math.min(Number(v), this.value[1] - this.step); this.value = [v, this.value[1]]; },
     setHigh(v) { v = Math.max(Number(v), this.value[0] + this.step); this.value = [this.value[0], v]; },
