@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تخته‌ی وظایف · آرمان</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/sort@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    .kb-ghost { opacity: .35; }
+    .kb-drag { transform: rotate(2deg); box-shadow: var(--sh-pop) !important; opacity: 1 !important; }
+  </style>
+</head>
+
+<body data-page="kanban">
+  <aside id="app-sidebar"></aside>
+  <div id="app-main">
+    <header id="app-header"></header>
+
+    <main id="main" class="page" x-data="kanban()">
+      <!-- Page header -->
+      <section class="page-header">
+        <div>
+          <h1 class="page-title">تخته‌ی وظایف</h1>
+          <p class="page-sub">برنامه‌ی کارهای تیم برای کمپین فروش یلدا؛ کارت‌ها را بکشید و بین ستون‌ها جابه‌جا کنید.</p>
+        </div>
+        <div class="page-actions">
+          <div class="relative w-full sm:w-56">
+            <i class="ti ti-search pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[16px] text-subtle"></i>
+            <input type="search" x-model.debounce.150ms="q" class="input h-9 ps-9" placeholder="جستجو در کارت‌ها" aria-label="جستجو در کارت‌ها">
+          </div>
+          <div class="flex items-center gap-1" role="group" aria-label="فیلتر بر اساس مسئول">
+            <template x-for="m in members" :key="m.id">
+              <button type="button" class="avatar avatar-sm ring-2 transition" :class="[m.tone, member === m.id ? 'ring-primary' : 'ring-transparent opacity-80 hover:opacity-100']"
+                      @click="member = member === m.id ? null : m.id" :aria-pressed="String(member === m.id)" :aria-label="'فقط کارهای ' + m.name" :data-tip="m.name" x-text="initial(m.name)"></button>
+            </template>
+          </div>
+          <button type="button" class="btn btn-secondary" @click="startAddColumn()"><i class="ti ti-layout-columns text-[17px] text-muted"></i>افزودن ستون</button>
+          <button type="button" class="btn btn-primary" @click="newCard(columns[0].id)"><i class="ti ti-plus text-[17px]"></i>کارت جدید</button>
+        </div>
+      </section>
+
+      <!-- Summary -->
+      <section class="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-muted" aria-label="خلاصه">
+        <span>کل کارت‌ها: <span class="font-semibold tabular-nums text-fg" x-text="cards.length"></span></span>
+        <span>انجام‌شده: <span class="font-semibold tabular-nums text-success" x-text="doneCount"></span></span>
+        <span>عقب‌افتاده: <span class="font-semibold tabular-nums text-danger" x-text="overdueCount"></span></span>
+        <button type="button" x-show="q || member" x-cloak class="link text-[12.5px]" @click="q = ''; member = null">پاک کردن فیلترها</button>
+      </section>
+
+      <!-- Board -->
+      <section class="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6" aria-label="ستون‌های تخته">
+        <div class="flex items-start gap-4">
+          <template x-for="col in columns" :key="col.id">
+            <div class="flex max-h-[calc(100dvh-15rem)] min-h-40 w-[272px] shrink-0 flex-col rounded-xl border border-line bg-canvas/70 dark:bg-surface/60" :data-col="col.id">
+              <div class="flex items-center gap-2 px-3.5 pt-3 pb-2">
+                <span class="size-2.5 rounded-full" :class="col.dot"></span>
+                <template x-if="renaming !== col.id">
+                  <h2 class="flex-1 truncate text-[13.5px] font-semibold" x-text="col.title"></h2>
+                </template>
+                <template x-if="renaming === col.id">
+                  <input class="input input-sm flex-1" x-model="col.title" x-init="$nextTick(() => $el.focus())" @keydown.enter="renaming = null" @blur="renaming = null" aria-label="نام ستون">
+                </template>
+                <span class="rounded-full bg-fg/[.06] px-2 text-[11.5px] leading-5 font-medium tabular-nums text-muted" x-text="colCards(col.id).length"></span>
+                <div x-data="dropdown" class="relative" @click.outside="close()" @keydown.escape.stop="close(true)">
+                  <button type="button" x-ref="trigger" class="icon-btn size-7" @click="toggle()" @keydown.down.prevent="openFocus()" :aria-expanded="String(open)" aria-haspopup="menu" :aria-label="'گزینه‌های ستون ' + col.title"><i class="ti ti-dots text-[16px]"></i></button>
+                  <div x-ref="panel" x-show="open" x-cloak x-anchor.fixed.bottom-end.offset.6="$refs.trigger" class="floating w-44" role="menu" @keydown="menuKeys($event)">
+                    <button type="button" class="menu-item" role="menuitem" @click="close(); newCard(col.id)"><i class="ti ti-plus text-[17px] text-muted"></i>افزودن کارت</button>
+                    <button type="button" class="menu-item" role="menuitem" @click="close(); renaming = col.id"><i class="ti ti-pencil text-[17px] text-muted"></i>تغییر نام ستون</button>
+                    <div class="menu-sep"></div>
+                    <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="close(); removeColumn(col)"><i class="ti ti-trash text-[17px]"></i>حذف ستون</button>
+                  </div>
+                </div>
+              </div>
+
+              <ul class="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pt-1 pb-2" :data-list="col.id"
+                  x-sort x-sort:config="sortConfig()" :aria-label="'کارت‌های ' + col.title">
+                <template x-for="c in colCards(col.id)" :key="c.id">
+                  <li :data-id="c.id" x-show="visible(c)" class="kb-card">
+                    <button type="button" class="card block w-full cursor-grab p-3 text-start transition hover:border-line-strong active:cursor-grabbing" @click="open(c)" :aria-label="'جزئیات کارت ' + c.title">
+                      <div x-show="c.labels.length" class="mb-2 flex flex-wrap gap-1">
+                        <template x-for="l in c.labels" :key="l"><span class="badge px-1.5 py-0 text-[11px]" :class="labelOf(l).cls" x-text="labelOf(l).name"></span></template>
+                      </div>
+                      <p class="text-[13px] leading-6 font-medium" x-text="c.title"></p>
+                      <div x-show="c.checklist.length" class="mt-2.5">
+                        <div class="progress h-1"><div class="progress-bar" :class="checkDone(c) === c.checklist.length && 'bg-success'" :style="{ width: (checkDone(c) / c.checklist.length * 100) + '%' }"></div></div>
+                      </div>
+                      <div class="mt-2.5 flex items-center gap-3 text-[11.5px] text-subtle">
+                        <span x-show="c.due" class="flex items-center gap-1" :class="dueTone(c)"><i class="ti ti-calendar-due text-[14px]"></i><span x-text="Jalali.label(c.due, false)"></span></span>
+                        <span x-show="c.checklist.length" class="flex items-center gap-1"><i class="ti ti-checklist text-[14px]"></i><span class="tabular-nums" dir="ltr" x-text="checkDone(c) + '/' + c.checklist.length"></span></span>
+                        <span x-show="c.comments" class="flex items-center gap-1"><i class="ti ti-message-circle text-[14px]"></i><span class="tabular-nums" x-text="c.comments"></span></span>
+                        <span class="avatar-group ms-auto">
+                          <template x-for="a in c.assignees" :key="a"><span class="avatar size-6 text-[10.5px]" :class="memberOf(a).tone" x-text="initial(memberOf(a).name)"></span></template>
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                </template>
+              </ul>
+
+              <!-- Inline add -->
+              <div class="border-t border-line p-2.5">
+                <template x-if="adding === col.id">
+                  <form @submit.prevent="addCard(col.id)" class="space-y-2">
+                    <textarea x-model="draft" x-init="$nextTick(() => $el.focus())" class="textarea min-h-16 text-[13px]" placeholder="عنوان کارت را بنویسید…" aria-label="عنوان کارت جدید" @keydown.enter.prevent="addCard(col.id)" @keydown.escape="adding = null"></textarea>
+                    <div class="flex gap-2">
+                      <button type="submit" class="btn btn-primary btn-sm">افزودن</button>
+                      <button type="button" class="btn btn-ghost btn-sm" @click="adding = null">انصراف</button>
+                    </div>
+                  </form>
+                </template>
+                <button type="button" x-show="adding !== col.id" class="btn btn-ghost btn-sm w-full justify-start" @click="adding = col.id; draft = ''"><i class="ti ti-plus text-[16px]"></i>افزودن کارت</button>
+              </div>
+            </div>
+          </template>
+
+          <!-- Add column -->
+          <div class="w-[272px] shrink-0">
+            <template x-if="addingColumn">
+              <form class="card space-y-2 p-3" @submit.prevent="addColumn()">
+                <label class="label" for="new-col">نام ستون جدید</label>
+                <input id="new-col" x-model="colDraft" x-init="$nextTick(() => $el.focus())" class="input" placeholder="مثلاً «منتظر تأمین‌کننده»" @keydown.escape="addingColumn = false">
+                <div class="flex gap-2">
+                  <button type="submit" class="btn btn-primary btn-sm">ساخت ستون</button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="addingColumn = false">انصراف</button>
+                </div>
+              </form>
+            </template>
+            <button type="button" x-show="!addingColumn" class="flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line-strong text-[13px] font-medium text-muted transition hover:border-primary hover:text-primary" @click="startAddColumn()">
+              <i class="ti ti-plus text-[17px]"></i>افزودن ستون
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card details modal -->
+      <div x-show="detail" x-cloak class="overlay" @keydown.escape="close()">
+        <div x-show="detail" x-transition.opacity class="overlay-backdrop" @click="close()"></div>
+        <div x-show="detail" x-trap.noscroll.inert="!!detail"
+             x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             class="modal max-w-2xl" role="dialog" aria-modal="true" aria-labelledby="kd-title">
+          <template x-if="detail">
+            <div class="flex min-h-0 flex-1 flex-col">
+              <div class="modal-header">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[12px] text-subtle">در ستون «<span x-text="colOf(detail.col).title"></span>» · <span dir="ltr" class="tabular-nums" x-text="'#' + detail.id"></span></p>
+                  <h2 id="kd-title" class="sr-only">جزئیات کارت</h2>
+                  <input x-model="detail.title" class="mt-1 w-full rounded-md bg-transparent text-[16px] font-semibold outline-none focus:ring-2 focus:ring-primary/30" aria-label="عنوان کارت">
+                </div>
+                <button type="button" class="icon-btn size-8" @click="close()" aria-label="بستن"><i class="ti ti-x text-[18px]"></i></button>
+              </div>
+              <div class="modal-body grid gap-6 md:grid-cols-[1fr_220px]">
+                <div class="space-y-5">
+                  <div>
+                    <label class="label" for="kd-desc">توضیحات</label>
+                    <textarea id="kd-desc" x-model="detail.desc" class="textarea" placeholder="جزئیات کار را بنویسید…"></textarea>
+                  </div>
+                  <div>
+                    <div class="mb-2 flex items-center justify-between">
+                      <p class="section-title flex items-center gap-1.5"><i class="ti ti-checklist text-[17px] text-muted"></i>چک‌لیست</p>
+                      <span class="text-[12px] tabular-nums text-muted" x-show="detail.checklist.length"><span dir="ltr" x-text="Math.round(checkDone(detail) / detail.checklist.length * 100) + '%'"></span></span>
+                    </div>
+                    <div class="progress mb-3" x-show="detail.checklist.length"><div class="progress-bar" :class="checkDone(detail) === detail.checklist.length && 'bg-success'" :style="{ width: (detail.checklist.length ? checkDone(detail) / detail.checklist.length * 100 : 0) + '%' }"></div></div>
+                    <ul class="space-y-1">
+                      <template x-for="(it, i) in detail.checklist" :key="i">
+                        <li class="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-fg/[.03]">
+                          <input type="checkbox" class="check" x-model="it.done" :id="'chk-' + i">
+                          <label :for="'chk-' + i" class="flex-1 text-[13px]" :class="it.done && 'text-subtle line-through'" x-text="it.text"></label>
+                          <button type="button" class="icon-btn size-7 opacity-0 group-hover:opacity-100 focus:opacity-100" @click="detail.checklist.splice(i, 1)" :aria-label="'حذف ' + it.text"><i class="ti ti-x text-[14px]"></i></button>
+                        </li>
+                      </template>
+                    </ul>
+                    <form class="mt-2 flex gap-2" @submit.prevent="addCheck()">
+                      <input x-model="checkDraft" class="input input-sm" placeholder="مورد جدید چک‌لیست" aria-label="مورد جدید چک‌لیست">
+                      <button type="submit" class="btn btn-secondary btn-sm">افزودن</button>
+                    </form>
+                  </div>
+                </div>
+                <div class="space-y-5">
+                  <div>
+                    <p class="label">مسئولان</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      <template x-for="m in members" :key="m.id">
+                        <button type="button" class="flex items-center gap-1.5 rounded-full border py-0.5 ps-0.5 pe-2.5 text-[12px] transition" :class="detail.assignees.includes(m.id) ? 'border-primary bg-primary/10 text-primary' : 'border-line text-muted hover:text-fg'"
+                                @click="toggleIn(detail.assignees, m.id)" :aria-pressed="String(detail.assignees.includes(m.id))">
+                          <span class="avatar size-6 text-[10.5px]" :class="m.tone" x-text="initial(m.name)"></span><span x-text="m.name.split(' ')[0]"></span>
+                        </button>
+                      </template>
+                    </div>
+                  </div>
+                  <div>
+                    <p class="label">برچسب‌ها</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      <template x-for="l in labels" :key="l.id">
+                        <button type="button" class="badge border transition" :class="detail.labels.includes(l.id) ? l.cls + ' border-transparent' : 'border-line text-muted'" @click="toggleIn(detail.labels, l.id)" :aria-pressed="String(detail.labels.includes(l.id))">
+                          <i class="ti text-[12px]" :class="detail.labels.includes(l.id) ? 'ti-check' : 'ti-plus'"></i><span x-text="l.name"></span>
+                        </button>
+                      </template>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="label" for="kd-due">مهلت انجام</label>
+                    <div x-data="datePicker()" x-model="detail.due" data-ui="datepicker" data-id="kd-due"></div>
+                  </div>
+                  <div>
+                    <label class="label" for="kd-col">ستون</label>
+                    <select id="kd-col" class="input select" x-model="detail.col">
+                      <template x-for="col in columns" :key="col.id"><option :value="col.id" x-text="col.title" :selected="col.id === detail.col"></option></template>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer justify-between">
+                <button type="button" class="btn btn-danger-soft" @click="removeCard(detail)"><i class="ti ti-trash text-[17px]"></i>حذف کارت</button>
+                <button type="button" class="btn btn-primary" @click="close(); notify('success', 'کارت ذخیره شد', 'تغییرات کارت اعمال شد.')"><i class="ti ti-check text-[17px]"></i>ذخیره و بستن</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    /**
+     * SortableJS moves DOM nodes itself. To keep Alpine's x-for the single source
+     * of truth, put the dragged node back where it came from, then update the data.
+     */
+    const MEMBERS = [
+      { id: 'm1', name: 'سارا محمدی', tone: 'bg-primary/15 text-primary' },
+      { id: 'm2', name: 'پویا شریفی', tone: 'bg-success/15 text-success' },
+      { id: 'm3', name: 'نگار احمدی', tone: 'bg-warning/15 text-warning' },
+      { id: 'm4', name: 'رضا قاسمی', tone: 'bg-info/15 text-info' },
+    ];
+    const LABELS = [
+      { id: 'design', name: 'طراحی', cls: 'badge-primary' },
+      { id: 'content', name: 'محتوا', cls: 'badge-info' },
+      { id: 'urgent', name: 'فوری', cls: 'badge-danger' },
+      { id: 'stock', name: 'انبار', cls: 'badge-warning' },
+      { id: 'dev', name: 'فنی', cls: 'badge-success' },
+    ];
+    const ck = (...items) => items.map(([text, done]) => ({ text, done: !!done }));
+
+    function kanban() {
+      return {
+        members: MEMBERS,
+        labels: LABELS,
+        columns: [
+          { id: 'todo', title: 'برای انجام', dot: 'bg-subtle' },
+          { id: 'doing', title: 'در حال انجام', dot: 'bg-info' },
+          { id: 'review', title: 'در انتظار بررسی', dot: 'bg-warning' },
+          { id: 'done', title: 'انجام‌شده', dot: 'bg-success' },
+        ],
+        cards: [
+          { id: 'KB-101', col: 'todo', title: 'عکاسی محصول از کنسول‌های نسل جدید', desc: 'عکس با پس‌زمینه‌ی سفید و نمای سه‌رخ برای صفحه‌ی محصول.', labels: ['design'], assignees: ['m3'], due: '1405/09/18', comments: 2, checklist: ck(['رزرو استودیو', true], ['عکاسی از جعبه'], ['ویرایش نهایی']) },
+          { id: 'KB-102', col: 'todo', title: 'نوشتن متن معرفی گیفت کارت‌های یلدا', desc: '', labels: ['content'], assignees: ['m1'], due: '1405/09/20', comments: 0, checklist: [] },
+          { id: 'KB-103', col: 'todo', title: 'شارژ دوباره‌ی موجودی دسته‌ی بازی بی‌سیم سفید', desc: 'موجودی به 3 عدد رسیده است.', labels: ['stock', 'urgent'], assignees: ['m4'], due: '1405/09/10', comments: 4, checklist: ck(['استعلام قیمت از دو تأمین‌کننده', true], ['ثبت سفارش خرید']) },
+          { id: 'KB-104', col: 'doing', title: 'طراحی بنر صفحه‌ی اصلی کمپین یلدا', desc: 'دو نسخه برای دسکتاپ و موبایل.', labels: ['design', 'urgent'], assignees: ['m3', 'm1'], due: '1405/09/14', comments: 6, checklist: ck(['طرح اولیه', true], ['نسخه‌ی موبایل', true], ['تأیید مدیر فروش']) },
+          { id: 'KB-105', col: 'doing', title: 'اتصال درگاه پرداخت دوم به صفحه‌ی تسویه', desc: '', labels: ['dev'], assignees: ['m2'], due: '1405/09/16', comments: 3, checklist: ck(['محیط آزمایشی', true], ['تست بازگشت وجه'], ['انتقال به محیط اصلی']) },
+          { id: 'KB-106', col: 'review', title: 'بازبینی قیمت باندل‌های کنسول و بازی', desc: '', labels: ['content'], assignees: ['m1', 'm4'], due: '1405/09/12', comments: 1, checklist: ck(['بررسی سود هر باندل', true], ['مقایسه با رقبا', true]) },
+          { id: 'KB-107', col: 'review', title: 'به‌روزرسانی صفحه‌ی سؤال‌های متداول ارسال', desc: '', labels: ['content'], assignees: ['m2'], due: '', comments: 0, checklist: [] },
+          { id: 'KB-108', col: 'done', title: 'راه‌اندازی کد تخفیف ویژه‌ی اعضای باشگاه', desc: '', labels: ['dev'], assignees: ['m2'], due: '1405/09/05', comments: 5, checklist: ck(['تعریف قوانین', true], ['آزمایش در سبد خرید', true]) },
+          { id: 'KB-109', col: 'done', title: 'انبارگردانی ماهانه‌ی لوازم جانبی', desc: '', labels: ['stock'], assignees: ['m4', 'm3'], due: '1405/09/03', comments: 0, checklist: ck(['شمارش', true], ['ثبت مغایرت‌ها', true]) },
+        ],
+        q: '', member: null,
+        detail: null, adding: null, draft: '', checkDraft: '',
+        addingColumn: false, colDraft: '', renaming: null,
+        today: Jalali.todayStr(),
+        seq: 110,
+
+        get doneCount() { return this.cards.filter((c) => c.col === 'done').length; },
+        get overdueCount() { return this.cards.filter((c) => c.col !== 'done' && c.due && c.due < this.today).length; },
+        colCards(id) { return this.cards.filter((c) => c.col === id); },
+        colOf(id) { return this.columns.find((c) => c.id === id) || {}; },
+        memberOf(id) { return this.members.find((m) => m.id === id) || { name: '?' }; },
+        labelOf(id) { return this.labels.find((l) => l.id === id) || { name: id, cls: 'badge-muted' }; },
+        checkDone(c) { return c.checklist.filter((x) => x.done).length; },
+        visible(c) {
+          const q = norm(this.q.trim());
+          return (!this.member || c.assignees.includes(this.member)) && (!q || norm(c.title + ' ' + c.id).includes(q));
+        },
+        dueTone(c) {
+          if (!c.due || c.col === 'done') return '';
+          if (c.due < this.today) return 'text-danger';
+          return Jalali.diff(this.today, c.due) <= 2 ? 'text-warning' : '';
+        },
+        toggleIn(arr, v) { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); },
+
+        sortConfig() {
+          return {
+            group: 'cards', animation: 150,
+            delay: 150, delayOnTouchOnly: true,
+            ghostClass: 'kb-ghost', dragClass: 'kb-drag',
+            onEnd: (e) => sortSync(e, (id, fromCol, toCol, index) => this.move(id, toCol, index)),
+          };
+        },
+        /** Move a card to column `toCol` at visible position `index` within that column. */
+        move(id, toCol, index) {
+          const card = this.cards.find((c) => c.id === id);
+          if (!card) return;
+          const rest = this.cards.filter((c) => c !== card);
+          const target = rest.filter((c) => c.col === toCol);
+          card.col = toCol;
+          const anchor = target[index];
+          const at = anchor ? rest.indexOf(anchor) : (target.length ? rest.indexOf(target[target.length - 1]) + 1 : rest.length);
+          rest.splice(at, 0, card);
+          this.cards = rest;
+          if (toCol === 'done') notify('success', 'کار انجام شد', '«' + card.title + '» به ستون انجام‌شده رفت.');
+        },
+
+        open(c) { this.detail = c; this.checkDraft = ''; },
+        close() { this.detail = null; },
+        newCard(col) { this.adding = col; this.draft = ''; },
+        addCard(col) {
+          const t = this.draft.trim();
+          if (!t) { this.adding = null; return; }
+          this.cards.push({ id: 'KB-' + this.seq++, col, title: t, desc: '', labels: [], assignees: [], due: '', comments: 0, checklist: [] });
+          this.draft = '';
+          notify('success', 'کارت اضافه شد', '«' + t + '» در ستون «' + this.colOf(col).title + '» ثبت شد.');
+        },
+        addCheck() {
+          const t = this.checkDraft.trim(); if (!t) return;
+          this.detail.checklist.push({ text: t, done: false });
+          this.checkDraft = '';
+        },
+        async removeCard(c) {
+          const ok = await Arman.confirm({ title: 'حذف کارت', message: '«' + c.title + '» برای همیشه حذف می‌شود.', confirmText: 'حذف کارت', icon: 'trash' });
+          if (!ok) return;
+          this.cards = this.cards.filter((x) => x !== c);
+          this.detail = null;
+          notify('success', 'کارت حذف شد', 'کارت از تخته حذف شد.');
+        },
+        startAddColumn() { this.addingColumn = true; this.colDraft = ''; },
+        addColumn() {
+          const t = this.colDraft.trim(); if (!t) return;
+          this.columns.push({ id: 'col-' + uid(), title: t, dot: 'bg-primary' });
+          this.addingColumn = false;
+          notify('success', 'ستون ساخته شد', 'ستون «' + t + '» به تخته اضافه شد.');
+          this.$nextTick(() => { const s = this.$root.querySelector('[aria-label="ستون‌های تخته"]'); s && s.scrollTo({ left: -s.scrollWidth, behavior: 'smooth' }); });
+        },
+        async removeColumn(col) {
+          const n = this.colCards(col.id).length;
+          const ok = await Arman.confirm({ title: 'حذف ستون', message: n ? 'ستون «' + col.title + '» و ' + n + ' کارت داخل آن حذف می‌شوند.' : 'ستون «' + col.title + '» حذف می‌شود.', confirmText: 'حذف ستون', icon: 'trash' });
+          if (!ok) return;
+          this.cards = this.cards.filter((c) => c.col !== col.id);
+          this.columns = this.columns.filter((c) => c !== col);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

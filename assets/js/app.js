@@ -241,6 +241,21 @@ const Arman = {
   isMobile: (s) => /^09\d{9}$/.test(String(s || '').trim()),
 };
 
+/**
+ * Keep x-for the source of truth when dragging with SortableJS (x-sort / Sortable):
+ * put the moved DOM node back where it was, then let `apply` update the data.
+ * Lists need data-list="…" and items data-id="…".
+ * apply(id, fromListKey, toListKey, newIndex)
+ */
+function sortSync(e, apply) {
+  const { item, from, to, oldIndex, newIndex } = e;
+  if (from === to && oldIndex === newIndex) return;
+  item.remove();
+  const kids = [...from.children].filter((c) => c.tagName !== 'TEMPLATE');
+  from.insertBefore(item, kids[oldIndex] || null);
+  apply(item.dataset.id, from.dataset.list, to.dataset.list, newIndex);
+}
+
 /** Arrow-key navigation inside role="tablist" (RTL aware). Use: @keydown="tabKeys($event)" */
 function tabKeys(e) {
   const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
