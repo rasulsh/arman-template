@@ -53,6 +53,8 @@
   body { @apply bg-canvas font-sans text-fg antialiased; }
   :where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  /* Keep absolutely positioned children (e.g. .sr-only) from escaping scroll wrappers. */
+  :where(.overflow-x-auto, .overflow-auto) { position: relative; }
 }
 
 @layer components {

@@ -249,7 +249,7 @@ const LAYOUT = (() => {
     </button>
 
     <nav aria-label="مسیر صفحه" class="hidden min-w-0 md:block">
-      <ol class="flex items-center gap-1.5 text-[13px]">
+      <ol class="flex min-w-0 items-center gap-1.5 overflow-hidden text-[13px] whitespace-nowrap">
         <li><a href="index.html" class="flex items-center gap-1.5 text-muted transition hover:text-fg"><i class="ti ti-home text-[16px]"></i>خانه</a></li>
         ${crumbItems}
       </ol>
@@ -257,7 +257,7 @@ const LAYOUT = (() => {
 
     <div class="ms-auto flex items-center gap-1.5">
       <button type="button" @click="openPalette()"
-              class="hidden h-9 w-64 items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-[13px] text-subtle transition hover:border-line-strong sm:flex" aria-label="جستجو در پنل" aria-keyshortcuts="Control+K Meta+K">
+              class="hidden h-9 w-52 shrink-0 items-center gap-2 rounded-lg border xl:w-64 border-line bg-canvas px-3 text-[13px] text-subtle transition hover:border-line-strong sm:flex" aria-label="جستجو در پنل" aria-keyshortcuts="Control+K Meta+K">
         <i class="ti ti-search text-[17px]"></i>
         <span class="flex-1 text-start">جستجو در پنل…</span>
         <span class="flex items-center gap-1" dir="ltr"><kbd class="kbd" x-text="modKey"></kbd><kbd class="kbd">K</kbd></span>
