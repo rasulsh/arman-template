@@ -464,7 +464,7 @@ const UI_TEMPLATES = {
     <div class="flex justify-center gap-2" dir="ltr" @paste.prevent="onPaste($event)">
       <template x-for="(c, i) in digits" :key="i">
         <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" :aria-label="'رقم ' + (i + 1)"
-               class="input size-12 px-0 text-center text-[18px] font-semibold tabular-nums ${d.size === 'sm' ? 'size-10 text-[16px]' : ''}" :class="invalid && 'is-invalid'"
+               class="input h-12 w-12 min-w-0 shrink px-0 text-center text-[18px] font-semibold tabular-nums ${d.size === 'sm' ? 'h-10 w-10 text-[16px]' : ''}" :class="invalid && 'is-invalid'"
                :value="c" @input="onInput($event, i)" @keydown="onKey($event, i)" @focus="$event.target.select()" :data-otp="i">
       </template>
     </div>`,
