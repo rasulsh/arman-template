@@ -434,7 +434,7 @@ const UI_TEMPLATES = {
       </div>
       <div class="grid grid-cols-7 gap-y-0.5" role="grid">
         <template x-for="c in cells" :key="c.key">
-          <button type="button" class="h-9 text-[12.5px] tabular-nums transition" :disabled="!c.day || c.disabled"
+          <button type="button" class="h-9 text-[12.5px] tabular-nums transition" :disabled="!c.day || !!c.disabled"
                   :class="cellClass(c)" @click="c.day && pick(c.str)" @mouseenter="hover = c.str" :aria-pressed="c.day ? String(isSelected(c.str)) : null" :aria-label="c.day ? c.label : null" x-text="c.day || ''"></button>
         </template>
       </div>
@@ -728,7 +728,7 @@ document.addEventListener('alpine:init', () => {
         out.push({
           key: str, day: d, str, col: (first + d - 1) % 7,
           label: Jalali.label(str),
-          disabled: (this.min && str < this.min) || (this.max && str > this.max),
+          disabled: !!((this.min && str < this.min) || (this.max && str > this.max)),
         });
       }
       return out;
